@@ -1,0 +1,51 @@
+export type Customer = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  repairs: number;
+  spent: number;
+  avatarUrl: string;
+};
+
+export type RepairStatus = "Pending" | "In Progress" | "Completed" | "Cancelled";
+
+export type Repair = {
+  id: string;
+  customerName: string;
+  device: string;
+  issue: string;
+  status: RepairStatus;
+  createdAt: string;
+  cost: number;
+};
+
+export type InvoiceStatus = "Paid" | "Due" | "Overdue";
+
+export type InvoiceItem = {
+  id: string;
+  description: string;
+  quantity: number;
+  price: number;
+};
+
+export type Invoice = {
+  id: string;
+  invoiceNumber: string;
+  customerName: string;
+  date: string;
+  dueDate: string;
+  amount: number;
+  status: InvoiceStatus;
+  items: InvoiceItem[];
+};
+
+export type TransactionType = "Income" | "Expense";
+
+export type Transaction = {
+  id: string;
+  date: string;
+  description: string;
+  amount: number;
+  type: TransactionType;
+};
