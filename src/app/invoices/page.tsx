@@ -1,3 +1,6 @@
+
+'use client';
+
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,9 +26,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
-import { invoices } from '@/lib/data';
-import type { InvoiceStatus } from '@/lib/types';
+import { invoices as initialInvoices, customers } from '@/lib/data';
+import type { Invoice, InvoiceStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { useState } from 'react';
+import { CreateInvoiceForm } from '@/components/create-invoice-form';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 
 const statusStyles: Record<InvoiceStatus, string> = {
   Paid: 'bg-green-500/20 text-green-700 hover:bg-green-500/30',
@@ -34,13 +46,39 @@ const statusStyles: Record<InvoiceStatus, string> = {
 };
 
 export default function InvoicesPage() {
+  const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  const handleAddInvoice = (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
+    const newInvoice: Invoice = {
+      id: `INV${(invoices.length + 1).toString().padStart(3, '0')}`,
+      invoiceNumber: `INV${(invoices.length + 1).toString().padStart(3, '0')}`,
+      ...newInvoiceData,
+    };
+    setInvoices([newInvoice, ...invoices]);
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Invoices">
-        <Button>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Create Invoice
-        </Button>
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger asChild>
+            <Button>
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Create Invoice
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Create New Invoice</DialogTitle>
+            </DialogHeader>
+            <CreateInvoiceForm
+              customers={customers}
+              onSuccess={handleAddInvoice}
+              onClose={() => setIsDialogOpen(false)}
+            />
+          </DialogContent>
+        </Dialog>
       </PageHeader>
       <Card>
         <CardHeader>
