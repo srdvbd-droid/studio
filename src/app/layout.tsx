@@ -3,6 +3,13 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { MainHeader } from '@/components/main-header';
 import Link from 'next/link';
+import {
+  SidebarProvider,
+  Sidebar,
+  SidebarContent,
+  SidebarInset,
+} from '@/components/ui/sidebar';
+import { Nav } from '@/components/nav';
 
 export const metadata: Metadata = {
   title: 'Maa Telecom',
@@ -25,10 +32,19 @@ export default function RootLayout({
         />
       </head>
       <body className="font-body antialiased">
-        <div className="flex flex-col min-h-screen">
-          <MainHeader />
-          <main className="flex-1 p-4 sm:p-6">{children}</main>
-        </div>
+        <SidebarProvider>
+          <Sidebar>
+            <SidebarContent>
+              <Nav />
+            </SidebarContent>
+          </Sidebar>
+          <SidebarInset>
+            <div className="flex flex-col min-h-screen">
+              <MainHeader />
+              <main className="flex-1 p-4 sm:p-6">{children}</main>
+            </div>
+          </SidebarInset>
+        </SidebarProvider>
         <Toaster />
       </body>
     </html>
