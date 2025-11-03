@@ -8,10 +8,6 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { DollarSign, Users, Wrench } from 'lucide-react';
-import { PageHeader } from '@/components/page-header';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { ArrowRight } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import InvoicesPage from './invoices/page';
 import RepairsPage from './repairs/page';
@@ -63,39 +59,6 @@ function DashboardComponent() {
             <p className="text-sm text-muted-foreground">
               No recent activity to show.
             </p>
-          </CardContent>
-        </Card>
-        <Card className="flex flex-col">
-          <CardHeader>
-            <CardTitle>Quick Links</CardTitle>
-          </CardHeader>
-          <CardContent className="flex-grow">
-            <div className="flex flex-col gap-2">
-              <Link href="/invoices" passHref>
-                <Button variant="outline" className="w-full justify-between">
-                  <span>View Invoices</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/repairs" passHref>
-                <Button variant="outline" className="w-full justify-between">
-                  <span>Manage Repairs</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/customers" passHref>
-                <Button variant="outline" className="w-full justify-between">
-                  <span>Customer Database</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/reports" passHref>
-                <Button variant="outline" className="w-full justify-between">
-                  <span>Generate Reports</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
           </CardContent>
         </Card>
       </div>
