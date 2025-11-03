@@ -1,3 +1,6 @@
+
+'use client';
+
 import {
   Card,
   CardContent,
@@ -9,12 +12,15 @@ import { PageHeader } from '@/components/page-header';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowRight } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import InvoicesPage from './invoices/page';
+import RepairsPage from './repairs/page';
+import CustomersPage from './customers/page';
+import ReportsPage from './reports/page';
 
-export default function Dashboard() {
+function DashboardComponent() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Dashboard" />
-
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -94,5 +100,37 @@ export default function Dashboard() {
         </Card>
       </div>
     </div>
+  );
+}
+
+
+export default function Page() {
+  return (
+    <Tabs defaultValue="dashboard" className="flex flex-col gap-6">
+      <div className="flex items-center justify-between">
+         <TabsList>
+          <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+          <TabsTrigger value="invoices">Invoices</TabsTrigger>
+          <TabsTrigger value="repairs">Repairs</TabsTrigger>
+          <TabsTrigger value="customers">Customers</TabsTrigger>
+          <TabsTrigger value="reports">Reports</TabsTrigger>
+        </TabsList>
+      </div>
+      <TabsContent value="dashboard">
+        <DashboardComponent />
+      </TabsContent>
+      <TabsContent value="invoices">
+        <InvoicesPage />
+      </TabsContent>
+      <TabsContent value="repairs">
+        <RepairsPage />
+      </TabsContent>
+      <TabsContent value="customers">
+        <CustomersPage />
+      </TabsContent>
+      <TabsContent value="reports">
+        <ReportsPage />
+      </TabsContent>
+    </Tabs>
   );
 }
