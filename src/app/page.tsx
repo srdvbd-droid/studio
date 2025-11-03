@@ -6,6 +6,10 @@ import {
 } from '@/components/ui/card';
 import { DollarSign, Users, Wrench } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
+import InvoicesPage from './invoices/page';
+import RepairsPage from './repairs/page';
+import CustomersPage from './customers/page';
+import ReportsPage from './reports/page';
 
 export default function Dashboard() {
   return (
@@ -43,6 +47,13 @@ export default function Dashboard() {
             <p className="text-xs text-muted-foreground">+19% from last month</p>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="flex flex-col gap-6">
+        <InvoicesPage />
+        <RepairsPage />
+        <CustomersPage />
+        <ReportsPage />
       </div>
     </div>
   );
