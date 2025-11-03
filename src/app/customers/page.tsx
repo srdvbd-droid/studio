@@ -1,3 +1,5 @@
+
+'use client';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,9 +25,35 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
-import { customers } from '@/lib/data';
+import { customers as initialCustomers } from '@/lib/data';
+import { Customer } from '@/lib/types';
+import { useEffect, useState } from 'react';
 
 export default function CustomersPage() {
+  const [customers, setCustomers] = useState<Customer[]>([]);
+
+  useEffect(() => {
+    const storedCustomers = localStorage.getItem('customers');
+    if (storedCustomers) {
+      setCustomers(JSON.parse(storedCustomers));
+    } else {
+      setCustomers(initialCustomers);
+    }
+  }, []);
+
+  useEffect(() => {
+    if(customers.length > 0) {
+      localStorage.setItem('customers', JSON.stringify(customers));
+    }
+  }, [customers]);
+
+  const deleteCustomer = (id: string) => {
+    const updatedCustomers = customers.filter((customer) => customer.id !== id);
+    setCustomers(updatedCustomers);
+    localStorage.setItem('customers', JSON.stringify(updatedCustomers));
+  };
+
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Customers">
@@ -84,7 +112,10 @@ export default function CustomersPage() {
                         <DropdownMenuItem>View Profile</DropdownMenuItem>
                         <DropdownMenuItem>View Repairs</DropdownMenuItem>
                         <DropdownMenuItem>Edit</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive focus:text-destructive">
+                        <DropdownMenuItem 
+                          className="text-destructive focus:text-destructive"
+                          onClick={() => deleteCustomer(customer.id)}
+                        >
                           Delete
                         </DropdownMenuItem>
                       </DropdownMenuContent>

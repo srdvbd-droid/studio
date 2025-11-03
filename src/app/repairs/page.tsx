@@ -1,3 +1,5 @@
+
+'use client';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,9 +25,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
-import { repairs } from '@/lib/data';
-import type { RepairStatus } from '@/lib/types';
+import { repairs as initialRepairs } from '@/lib/data';
+import type { Repair, RepairStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { useEffect, useState } from 'react';
 
 const statusStyles: Record<RepairStatus, string> = {
   Completed: 'bg-green-500/20 text-green-700 hover:bg-green-500/30',
@@ -35,6 +38,29 @@ const statusStyles: Record<RepairStatus, string> = {
 };
 
 export default function RepairsPage() {
+  const [repairs, setRepairs] = useState<Repair[]>([]);
+
+  useEffect(() => {
+    const storedRepairs = localStorage.getItem('repairs');
+    if (storedRepairs) {
+      setRepairs(JSON.parse(storedRepairs));
+    } else {
+      setRepairs(initialRepairs);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (repairs.length > 0) {
+      localStorage.setItem('repairs', JSON.stringify(repairs));
+    }
+  }, [repairs]);
+
+  const deleteRepair = (id: string) => {
+    const updatedRepairs = repairs.filter((repair) => repair.id !== id);
+    setRepairs(updatedRepairs);
+    localStorage.setItem('repairs', JSON.stringify(updatedRepairs));
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Repairs">
@@ -91,7 +117,10 @@ export default function RepairsPage() {
                         <DropdownMenuItem>View Details</DropdownMenuItem>
                         <DropdownMenuItem>Update Status</DropdownMenuItem>
                         <DropdownMenuItem>Generate Invoice</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive focus:text-destructive">
+                        <DropdownMenuItem 
+                          className="text-destructive focus:text-destructive"
+                          onClick={() => deleteRepair(repair.id)}
+                        >
                           Delete
                         </DropdownMenuItem>
                       </DropdownMenuContent>

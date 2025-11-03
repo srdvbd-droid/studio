@@ -29,7 +29,7 @@ import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { invoices as initialInvoices, customers } from '@/lib/data';
 import type { Invoice, InvoiceStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { CreateInvoiceForm } from '@/components/create-invoice-form';
 import {
   Dialog,
@@ -46,8 +46,23 @@ const statusStyles: Record<InvoiceStatus, string> = {
 };
 
 export default function InvoicesPage() {
-  const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  useEffect(() => {
+    const storedInvoices = localStorage.getItem('invoices');
+    if (storedInvoices) {
+      setInvoices(JSON.parse(storedInvoices));
+    } else {
+      setInvoices(initialInvoices);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (invoices.length > 0) {
+      localStorage.setItem('invoices', JSON.stringify(invoices));
+    }
+  }, [invoices]);
 
   const handleAddInvoice = (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
     const newInvoice: Invoice = {
@@ -56,6 +71,12 @@ export default function InvoicesPage() {
       ...newInvoiceData,
     };
     setInvoices([newInvoice, ...invoices]);
+  };
+
+  const deleteInvoice = (id: string) => {
+    const updatedInvoices = invoices.filter((invoice) => invoice.id !== id);
+    setInvoices(updatedInvoices);
+    localStorage.setItem('invoices', JSON.stringify(updatedInvoices));
   };
 
   return (
@@ -124,7 +145,10 @@ export default function InvoicesPage() {
                         <DropdownMenuItem>View Details</DropdownMenuItem>
                         <DropdownMenuItem>Edit</DropdownMenuItem>
                         <DropdownMenuItem>Download PDF</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive focus:text-destructive">
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onClick={() => deleteInvoice(invoice.id)}
+                        >
                           Delete
                         </DropdownMenuItem>
                       </DropdownMenuContent>
