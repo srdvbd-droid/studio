@@ -36,7 +36,7 @@ export function MonthlySummaryChart({ data }: MonthlySummaryChartProps) {
             axisLine={false}
           />
           <YAxis
-            tickFormatter={(value) => `$${Number(value) / 1000}k`}
+            tickFormatter={(value) => `৳${Number(value) / 1000}k`}
           />
           <Tooltip
             cursor={false}

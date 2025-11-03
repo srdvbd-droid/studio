@@ -43,7 +43,7 @@ export default function ReportsPage() {
             <TrendingUp className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${totalIncome.toLocaleString()}</div>
+            <div className="text-2xl font-bold">৳{totalIncome.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">For the year 2023</p>
           </CardContent>
         </Card>
@@ -53,7 +53,7 @@ export default function ReportsPage() {
             <TrendingDown className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${totalExpenses.toLocaleString()}</div>
+            <div className="text-2xl font-bold">৳{totalExpenses.toLocaleString()}</div>
              <p className="text-xs text-muted-foreground">For the year 2023</p>
           </CardContent>
         </Card>
@@ -63,7 +63,7 @@ export default function ReportsPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-primary">${(totalIncome - totalExpenses).toLocaleString()}</div>
+            <div className="text-2xl font-bold text-primary">৳{(totalIncome - totalExpenses).toLocaleString()}</div>
              <p className="text-xs text-muted-foreground">For the year 2023</p>
           </CardContent>
         </Card>

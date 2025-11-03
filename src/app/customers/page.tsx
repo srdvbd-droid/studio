@@ -72,7 +72,7 @@ export default function CustomersPage() {
                   <TableCell>{customer.email}</TableCell>
                   <TableCell>{customer.phone}</TableCell>
                   <TableCell className="text-center">{customer.repairs}</TableCell>
-                  <TableCell className="text-right">${customer.spent.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">৳{customer.spent.toFixed(2)}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

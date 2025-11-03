@@ -79,7 +79,7 @@ export default function RepairsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell>{repair.createdAt}</TableCell>
-                  <TableCell className="text-right">${repair.cost.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">৳{repair.cost.toFixed(2)}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

@@ -74,7 +74,7 @@ export default function InvoicesPage() {
                   </TableCell>
                   <TableCell>{invoice.date}</TableCell>
                   <TableCell>{invoice.dueDate}</TableCell>
-                  <TableCell className="text-right">${invoice.amount.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">৳{invoice.amount.toFixed(2)}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

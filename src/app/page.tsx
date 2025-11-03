@@ -37,7 +37,7 @@ export default function Dashboard() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$45,231.89</div>
+            <div className="text-2xl font-bold">৳45,231.89</div>
             <p className="text-xs text-muted-foreground">+20.1% from last month</p>
           </CardContent>
         </Card>
@@ -94,7 +94,7 @@ export default function Dashboard() {
                   </TableCell>
                   <TableCell>{new Date(activity.date || activity.createdAt).toLocaleDateString()}</TableCell>
                   <TableCell className="text-right">
-                    ${(activity.amount || activity.cost).toFixed(2)}
+                    ৳{(activity.amount || activity.cost).toFixed(2)}
                   </TableCell>
                 </TableRow>
               ))}
