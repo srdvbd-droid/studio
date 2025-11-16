@@ -1,4 +1,4 @@
-import type { Customer, Repair, Invoice, Transaction } from './types';
+import type { Customer, Repair, Invoice, Transaction, Product } from './types';
 
 export const customers: Customer[] = [
   { id: '1', name: 'Aarav Sharma', email: 'aarav.sharma@example.com', phone: '9876543210', repairs: 3, spent: 15000, avatarUrl: 'https://picsum.photos/seed/1/100/100' },
@@ -24,11 +24,11 @@ export const invoices: Invoice[] = [
     customerName: 'Aarav Sharma',
     customerPhone: '9876543210',
     customerAddress: '123 Tech Lane, Dhaka',
-    date: '2023-10-15',
-    deliveryDate: '2023-10-18',
+    date: '10/15/23, 12:00:00 AM',
+    deliveryDate: 'Oct 18, 2023',
     amount: 7000,
     status: 'Paid',
-    items: [{ id: '1', description: 'iPhone 13 Screen Replacement', quantity: 1, price: 7000 }],
+    items: [{ description: 'iPhone 13 Screen Replacement', quantity: 1, price: 7000 }],
   },
   {
     id: 'INV002',
@@ -36,11 +36,11 @@ export const invoices: Invoice[] = [
     customerName: 'Ananya Gupta',
     customerPhone: '9876543213',
     customerAddress: '456 Circuit Street, Chittagong',
-    date: '2023-10-20',
-    deliveryDate: '2023-10-22',
+    date: '10/20/23, 12:00:00 AM',
+    deliveryDate: 'Oct 22, 2023',
     amount: 3000,
     status: 'Paid',
-    items: [{ id: '1', description: 'Pixel 6 Charging Port Repair', quantity: 1, price: 3000 }],
+    items: [{ description: 'Pixel 6 Charging Port Repair', quantity: 1, price: 3000 }],
   },
   {
     id: 'INV003',
@@ -48,11 +48,11 @@ export const invoices: Invoice[] = [
     customerName: 'Saanvi Joshi',
     customerPhone: '9876543215',
     customerAddress: '789 Gadget Avenue, Sylhet',
-    date: '2023-10-25',
-    deliveryDate: '2023-10-28',
+    date: '10/25/23, 12:00:00 AM',
+    deliveryDate: 'Oct 28, 2023',
     amount: 4500,
     status: 'Due',
-    items: [{ id: '1', description: 'Data Recovery Service', quantity: 1, price: 4500 }],
+    items: [{ description: 'Data Recovery Service', quantity: 1, price: 4500 }],
   },
   {
     id: 'INV004',
@@ -60,12 +60,20 @@ export const invoices: Invoice[] = [
     customerName: 'Vihaan Singh',
     customerPhone: '9876543212',
     customerAddress: '101 Byte Boulevard, Khulna',
-    date: '2023-09-10',
-    deliveryDate: '2023-09-15',
+    date: '9/10/23, 12:00:00 AM',
+    deliveryDate: 'Sep 15, 2023',
     amount: 5500,
     status: 'Overdue',
-    items: [{ id: '1', description: 'Motherboard Repair', quantity: 1, price: 5500 }],
+    items: [{ description: 'Motherboard Repair', quantity: 1, price: 5500 }],
   },
+];
+
+export const products: Product[] = [
+    { id: 'PROD001', name: 'iPhone 13 Screen', stock: 10, purchasePrice: 5000, salePrice: 7000 },
+    { id: 'PROD002', name: 'Samsung S22 Battery', stock: 15, purchasePrice: 1500, salePrice: 2500 },
+    { id: 'PROD003', name: 'OnePlus 9 Charging Port', stock: 20, purchasePrice: 800, salePrice: 1500, discount: 10 },
+    { id: 'PROD004', name: 'Pixel 6 Speaker', stock: 8, purchasePrice: 1200, salePrice: 2000 },
+    { id: 'PROD005', name: 'Tempered Glass', stock: 50, purchasePrice: 100, salePrice: 300 },
 ];
 
 export const transactions: Transaction[] = [

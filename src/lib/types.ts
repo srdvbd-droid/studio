@@ -50,3 +50,12 @@ export type Transaction = {
   amount: number;
   type: TransactionType;
 };
+
+export type Product = {
+  id: string;
+  name: string;
+  stock: number;
+  purchasePrice: number;
+  salePrice: number;
+  discount?: number;
+};

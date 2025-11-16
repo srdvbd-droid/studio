@@ -8,12 +8,13 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
-import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, List, CircleDollarSign } from 'lucide-react';
+import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, List, CircleDollarSign, Package } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import InvoicesPage from './invoices/page';
 import RepairsPage from './repairs/page';
 import CustomersPage from './customers/page';
 import ReportsPage from './reports/page';
+import ProductsPage from './products/page';
 import {
   Tooltip,
   TooltipContent,
@@ -159,6 +160,7 @@ export default function Page() {
     { value: 'invoices', label: 'Invoices', icon: FileText },
     { value: 'repairs', label: 'Repairs', icon: Wrench },
     { value: 'customers', label: 'Customers', icon: Users },
+    { value: 'products', label: 'Products', icon: Package },
     { value: 'reports', label: 'Reports', icon: BarChart3 },
   ];
 
@@ -194,6 +196,9 @@ export default function Page() {
       </TabsContent>
       <TabsContent value="customers">
         <CustomersPage />
+      </TabsContent>
+       <TabsContent value="products">
+        <ProductsPage />
       </TabsContent>
       <TabsContent value="reports">
         <ReportsPage />
