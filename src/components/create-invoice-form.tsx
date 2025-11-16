@@ -21,16 +21,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Trash2 } from 'lucide-react';
+import { CalendarIcon, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Invoice } from '@/lib/types';
 import { useState } from 'react';
 import { Textarea } from './ui/textarea';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Calendar } from './ui/calendar';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 const formSchema = z.object({
   customerName: z.string().min(1, 'Customer name is required'),
   customerPhone: z.string().min(1, 'Mobile number is required'),
   customerAddress: z.string().min(1, 'Address is required'),
+  deliveryDate: z.date({
+    required_error: 'A delivery date is required.',
+  }),
   status: z.enum(['Due', 'Paid']),
   items: z.array(z.object({
       description: z.string().min(1, 'Description cannot be empty.'),
@@ -54,6 +61,7 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
       customerName: '',
       customerPhone: '',
       customerAddress: '',
+      deliveryDate: new Date(),
       status: 'Due',
       items: [{ description: '', quantity: 1, price: 0 }],
     },
@@ -82,6 +90,7 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
     const newInvoice: Omit<Invoice, 'id' | 'invoiceNumber'> = {
       ...values,
       date: new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short'}),
+      deliveryDate: format(values.deliveryDate, 'PPP'),
       amount,
     };
 
@@ -138,6 +147,47 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
             )}
           />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+           <FormField
+            control={form.control}
+            name="deliveryDate"
+            render={({ field }) => (
+              <FormItem className="flex flex-col">
+                <FormLabel>Delivery Date</FormLabel>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <FormControl>
+                      <Button
+                        variant={"outline"}
+                        className={cn(
+                          "w-full pl-3 text-left font-normal",
+                          !field.value && "text-muted-foreground"
+                        )}
+                      >
+                        {field.value ? (
+                          format(field.value, "PPP")
+                        ) : (
+                          <span>Pick a date</span>
+                        )}
+                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                      </Button>
+                    </FormControl>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={field.value}
+                      onSelect={field.onChange}
+                      disabled={(date) =>
+                        date < new Date() || date < new Date("1900-01-01")
+                      }
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
           <FormField
             control={form.control}
             name="status"

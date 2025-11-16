@@ -36,6 +36,7 @@ export type Invoice = {
   customerPhone: string;
   customerAddress: string;
   date: string;
+  deliveryDate: string;
   amount: number;
   status: InvoiceStatus;
   items: InvoiceItem[];
