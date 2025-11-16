@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/select';
 import { CalendarIcon, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import type { Invoice } from '@/lib/types';
+import type { Invoice, Product } from '@/lib/types';
 import { useState, useEffect } from 'react';
 import { Textarea } from './ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -52,10 +52,12 @@ type CreateInvoiceFormProps = {
   onSuccess: (invoice: Omit<Invoice, 'id' | 'invoiceNumber'>) => void;
   onClose: () => void;
   initialData?: Invoice | null;
+  products: Product[];
 };
 
-export function CreateInvoiceForm({ onSuccess, onClose, initialData }: CreateInvoiceFormProps) {
+export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }: CreateInvoiceFormProps) {
   const { toast } = useToast();
+  const [productSuggestions, setProductSuggestions] = useState<Product[][]>([]);
 
   const getDefaultValues = () => {
     if (initialData) {
@@ -86,12 +88,31 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData }: CreateInv
   
   const [totalAmount, setTotalAmount] = useState(calculateTotal());
 
+  const itemsWatch = form.watch('items');
   useEffect(() => {
     setTotalAmount(calculateTotal());
-  }, [form.watch('items')]);
+    
+    const newSuggestions = itemsWatch.map(item => {
+      if (item.description) {
+        return products.filter(p => p.name.toLowerCase().includes(item.description.toLowerCase()));
+      }
+      return [];
+    });
+    setProductSuggestions(newSuggestions);
+    
+  }, [itemsWatch, products]);
 
   const handleItemChange = () => {
     setTotalAmount(calculateTotal());
+  };
+  
+  const handleSuggestionClick = (product: Product, index: number) => {
+    form.setValue(`items.${index}.description`, product.name);
+    form.setValue(`items.${index}.price`, product.salePrice);
+    const newSuggestions = [...productSuggestions];
+    newSuggestions[index] = [];
+    setProductSuggestions(newSuggestions);
+    handleItemChange();
   };
 
   const addItem = () => {
@@ -235,19 +256,28 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData }: CreateInv
           <FormLabel>Items</FormLabel>
           <div className="space-y-2">
             {form.watch('items').map((item, index) => (
-              <div key={index} className="grid grid-cols-[1fr_80px_100px_40px] items-start gap-2">
+              <div key={index} className="relative grid grid-cols-[1fr_80px_100px_40px] items-start gap-2">
                   <FormField
                       control={form.control}
                       name={`items.${index}.description`}
                       render={({ field }) => (
                           <FormItem>
                               <FormControl>
-                                  <Textarea placeholder="Description" {...field} onBlur={handleItemChange} className="min-h-[40px] h-10"/>
+                                  <Textarea placeholder="Description" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10"/>
                               </FormControl>
                               <FormMessage />
                           </FormItem>
                       )}
                   />
+                  {productSuggestions[index] && productSuggestions[index].length > 0 && (
+                     <div className="absolute z-10 w-full bg-background border border-muted rounded-md shadow-lg mt-11">
+                        {productSuggestions[index].map(p => (
+                            <div key={p.id} onClick={() => handleSuggestionClick(p, index)} className="p-2 cursor-pointer hover:bg-accent">
+                                {p.name}
+                            </div>
+                        ))}
+                     </div>
+                  )}
                   <FormField
                       control={form.control}
                       name={`items.${index}.quantity`}
@@ -301,3 +331,5 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData }: CreateInv
     </Form>
   );
 }
+
+    

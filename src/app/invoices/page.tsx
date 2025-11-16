@@ -26,8 +26,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
-import { invoices as initialInvoices, customers as initialCustomers } from '@/lib/data';
-import type { Invoice, InvoiceStatus, Customer } from '@/lib/types';
+import { invoices as initialInvoices, customers as initialCustomers, products as initialProducts } from '@/lib/data';
+import type { Invoice, InvoiceStatus, Customer, Product } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useState, useEffect, useRef } from 'react';
 import { CreateInvoiceForm } from '@/components/create-invoice-form';
@@ -49,6 +49,7 @@ export const statusStyles: Record<InvoiceStatus, string> = {
 export default function InvoicesPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
@@ -69,6 +70,13 @@ export default function InvoicesPage() {
     } else {
       setCustomers(initialCustomers);
     }
+
+    const storedProducts = localStorage.getItem('products');
+    if (storedProducts) {
+      setProducts(JSON.parse(storedProducts));
+    } else {
+      setProducts(initialProducts);
+    }
   }, []);
 
   useEffect(() => {
@@ -82,6 +90,12 @@ export default function InvoicesPage() {
       localStorage.setItem('customers', JSON.stringify(customers));
     }
   }, [customers]);
+
+  useEffect(() => {
+    if (products.length > 0 || localStorage.getItem('products')) {
+      localStorage.setItem('products', JSON.stringify(products));
+    }
+  }, [products]);
 
   const handleAddInvoice = (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
     const newInvoice: Invoice = {
@@ -115,6 +129,29 @@ export default function InvoicesPage() {
       const updatedCustomers = [...customers, newCustomer];
       setCustomers(updatedCustomers);
     }
+    
+    // Update product stock and add new products if needed
+    let tempProducts = [...products];
+    newInvoice.items.forEach(item => {
+        const existingProduct = tempProducts.find(p => p.name.toLowerCase() === item.description.toLowerCase());
+        if (existingProduct) {
+            tempProducts = tempProducts.map(p => 
+                p.id === existingProduct.id
+                ? { ...p, stock: p.stock - item.quantity }
+                : p
+            );
+        } else {
+            const newProduct: Product = {
+                id: `PROD${(tempProducts.length + 1).toString().padStart(3, '0')}`,
+                name: item.description,
+                stock: -item.quantity, // Starting with a negative stock as we just 'sold' it.
+                purchasePrice: 0, // Should be updated later
+                salePrice: item.price,
+            };
+            tempProducts.push(newProduct);
+        }
+    });
+    setProducts(tempProducts);
     
     setSelectedInvoice(newInvoice);
   };
@@ -160,6 +197,7 @@ export default function InvoicesPage() {
             <CreateInvoiceForm
               onSuccess={handleAddInvoice}
               onClose={() => setIsCreateDialogOpen(false)}
+              products={products}
             />
           </DialogContent>
         </Dialog>
@@ -240,6 +278,7 @@ export default function InvoicesPage() {
               onSuccess={(data) => handleUpdateInvoice({ ...editingInvoice, ...data, amount: data.items.reduce((acc, i) => acc + i.price * i.quantity, 0)})}
               onClose={() => setIsEditDialogOpen(false)}
               initialData={editingInvoice}
+              products={products}
             />
           )}
         </DialogContent>
@@ -259,3 +298,5 @@ export default function InvoicesPage() {
     </div>
   );
 }
+
+    
