@@ -26,7 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
-import { invoices as initialInvoices, customers } from '@/lib/data';
+import { invoices as initialInvoices } from '@/lib/data';
 import type { Invoice, InvoiceStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
@@ -89,12 +89,11 @@ export default function InvoicesPage() {
               Create Invoice
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
+          <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
               <DialogTitle>Create New Invoice</DialogTitle>
             </DialogHeader>
             <CreateInvoiceForm
-              customers={customers}
               onSuccess={handleAddInvoice}
               onClose={() => setIsDialogOpen(false)}
             />

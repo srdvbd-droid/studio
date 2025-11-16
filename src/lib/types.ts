@@ -33,6 +33,8 @@ export type Invoice = {
   id: string;
   invoiceNumber: string;
   customerName: string;
+  customerPhone: string;
+  customerAddress: string;
   date: string;
   dueDate: string;
   amount: number;
