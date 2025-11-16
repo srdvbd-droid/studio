@@ -24,12 +24,12 @@ import {
 import { CalendarIcon, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Invoice } from '@/lib/types';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Textarea } from './ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { format, parse } from 'date-fns';
 
 const formSchema = z.object({
   customerName: z.string().min(1, 'Customer name is required'),
@@ -38,7 +38,7 @@ const formSchema = z.object({
   deliveryDate: z.date({
     required_error: 'A delivery date is required.',
   }),
-  status: z.enum(['Due', 'Paid']),
+  status: z.enum(['Due', 'Paid', 'Overdue']),
   items: z.array(z.object({
       description: z.string().min(1, 'Description cannot be empty.'),
       quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
@@ -51,30 +51,44 @@ type CreateInvoiceFormValues = z.infer<typeof formSchema>;
 type CreateInvoiceFormProps = {
   onSuccess: (invoice: Omit<Invoice, 'id' | 'invoiceNumber'>) => void;
   onClose: () => void;
+  initialData?: Invoice | null;
 };
 
-export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps) {
+export function CreateInvoiceForm({ onSuccess, onClose, initialData }: CreateInvoiceFormProps) {
   const { toast } = useToast();
-  const form = useForm<CreateInvoiceFormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
+
+  const getDefaultValues = () => {
+    if (initialData) {
+      return {
+        ...initialData,
+        deliveryDate: parse(initialData.deliveryDate, 'PPP', new Date()),
+      };
+    }
+    return {
       customerName: '',
       customerPhone: '',
       customerAddress: '',
       deliveryDate: new Date(),
-      status: 'Due',
+      status: 'Due' as 'Due' | 'Paid' | 'Overdue',
       items: [{ description: '', quantity: 1, price: 0 }],
-    },
+    };
+  };
+
+  const form = useForm<CreateInvoiceFormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: getDefaultValues(),
   });
 
   const calculateTotal = () => {
     const items = form.getValues('items');
-    const total = items.reduce((acc, item) => acc + (item.quantity * item.price), 0);
-    return total;
-  }
+    return items.reduce((acc, item) => acc + (item.quantity * item.price), 0);
+  };
   
-  // We use a state for the total amount to ensure the UI updates reactively.
   const [totalAmount, setTotalAmount] = useState(calculateTotal());
+
+  useEffect(() => {
+    setTotalAmount(calculateTotal());
+  }, [form.watch('items')]);
 
   const handleItemChange = () => {
     setTotalAmount(calculateTotal());
@@ -83,27 +97,26 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
   const addItem = () => {
     const items = form.getValues('items');
     form.setValue('items', [...items, { description: '', quantity: 1, price: 0 }]);
-  }
+  };
 
   const removeItem = (index: number) => {
     const items = form.getValues('items');
     form.setValue('items', items.filter((_, i) => i !== index));
-    handleItemChange();
-  }
+  };
 
   const onSubmit = (values: CreateInvoiceFormValues) => {
     const amount = calculateTotal();
     const newInvoice: Omit<Invoice, 'id' | 'invoiceNumber'> = {
       ...values,
-      date: new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short'}),
+      date: initialData?.date || new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short'}),
       deliveryDate: format(values.deliveryDate, 'PPP'),
       amount,
     };
 
     onSuccess(newInvoice);
     toast({
-      title: 'Invoice Created',
-      description: `Invoice for ${values.customerName} has been created successfully.`,
+      title: initialData ? 'Invoice Updated' : 'Invoice Created',
+      description: `Invoice for ${values.customerName} has been ${initialData ? 'updated' : 'created'} successfully.`,
     });
     onClose();
   };
@@ -184,7 +197,7 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
                       selected={field.value}
                       onSelect={field.onChange}
                       disabled={(date) =>
-                        date < new Date(new Date().setDate(new Date().getDate() - 1))
+                        date < new Date(new Date().setDate(new Date().getDate() - 1)) && !initialData
                       }
                       initialFocus
                     />
@@ -209,6 +222,7 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
                   <SelectContent>
                     <SelectItem value="Due">Due</SelectItem>
                     <SelectItem value="Paid">Paid</SelectItem>
+                    <SelectItem value="Overdue">Overdue</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />
@@ -272,7 +286,7 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
            <Button type="button" variant="outline" size="sm" onClick={addItem} className="mt-2">
             Add Item
           </Button>
-          {form.formState.errors.items && <p className="text-sm font-medium text-destructive">{form.formState.errors.items.message}</p>}
+          {form.formState.errors.items && typeof form.formState.errors.items === 'object' && 'message' in form.formState.errors.items && <p className="text-sm font-medium text-destructive">{form.formState.errors.items.message}</p>}
         </div>
 
         <div className="font-bold text-lg text-right">Total: ৳{totalAmount.toFixed(2)}</div>
@@ -281,7 +295,7 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">Create Invoice</Button>
+          <Button type="submit">{initialData ? 'Update Invoice' : 'Create Invoice'}</Button>
         </div>
       </form>
     </Form>

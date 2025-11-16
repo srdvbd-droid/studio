@@ -29,7 +29,7 @@ import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { invoices as initialInvoices, customers as initialCustomers } from '@/lib/data';
 import type { Invoice, InvoiceStatus, Customer } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { CreateInvoiceForm } from '@/components/create-invoice-form';
 import {
   Dialog,
@@ -50,7 +50,10 @@ export default function InvoicesPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
+  const invoicePreviewRef = useRef<{ handlePrint: () => void }>(null);
 
   useEffect(() => {
     const storedInvoices = localStorage.getItem('invoices');
@@ -69,13 +72,13 @@ export default function InvoicesPage() {
   }, []);
 
   useEffect(() => {
-    if (invoices.length > 0) {
+    if (invoices.length > 0 || localStorage.getItem('invoices')) {
       localStorage.setItem('invoices', JSON.stringify(invoices));
     }
   }, [invoices]);
 
   useEffect(() => {
-    if (customers.length > 0) {
+    if (customers.length > 0 || localStorage.getItem('customers')) {
       localStorage.setItem('customers', JSON.stringify(customers));
     }
   }, [customers]);
@@ -93,10 +96,9 @@ export default function InvoicesPage() {
     const existingCustomer = customers.find(c => c.phone === newInvoice.customerPhone);
 
     if (existingCustomer) {
-      // Optionally update existing customer details, for now we just ensure they exist
-      const updatedCustomers = customers.map(c => 
-        c.id === existingCustomer.id 
-          ? { ...c, repairs: c.repairs + 1, spent: c.spent + newInvoice.amount } // Example update
+      const updatedCustomers = customers.map(c =>
+        c.id === existingCustomer.id
+          ? { ...c, repairs: c.repairs + 1, spent: c.spent + newInvoice.amount }
           : c
       );
       setCustomers(updatedCustomers);
@@ -104,7 +106,7 @@ export default function InvoicesPage() {
       const newCustomer: Customer = {
         id: `C${(customers.length + 1).toString().padStart(3, '0')}`,
         name: newInvoice.customerName,
-        email: '', // No email in invoice form, so defaulting to empty
+        email: '',
         phone: newInvoice.customerPhone,
         repairs: 1,
         spent: newInvoice.amount,
@@ -114,13 +116,31 @@ export default function InvoicesPage() {
       setCustomers(updatedCustomers);
     }
     
-    setSelectedInvoice(newInvoice); // Show preview after creation
+    setSelectedInvoice(newInvoice);
+  };
+  
+  const handleUpdateInvoice = (updatedInvoiceData: Invoice) => {
+    const updatedInvoices = invoices.map(inv => inv.id === updatedInvoiceData.id ? updatedInvoiceData : inv);
+    setInvoices(updatedInvoices);
+    setEditingInvoice(null);
+    setIsEditDialogOpen(false);
   };
 
   const deleteInvoice = (id: string) => {
     const updatedInvoices = invoices.filter((invoice) => invoice.id !== id);
     setInvoices(updatedInvoices);
-    localStorage.setItem('invoices', JSON.stringify(updatedInvoices));
+  };
+  
+  const handleOpenEditDialog = (invoice: Invoice) => {
+    setEditingInvoice(invoice);
+    setIsEditDialogOpen(true);
+  };
+  
+  const handleDownloadPdf = (invoice: Invoice) => {
+    setSelectedInvoice(invoice);
+    setTimeout(() => {
+        invoicePreviewRef.current?.handlePrint();
+    }, 100);
   };
 
   return (
@@ -188,8 +208,12 @@ export default function InvoicesPage() {
                         <DropdownMenuItem onClick={() => setSelectedInvoice(invoice)}>
                           View Details
                         </DropdownMenuItem>
-                        <DropdownMenuItem>Edit</DropdownMenuItem>
-                        <DropdownMenuItem>Download PDF</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleOpenEditDialog(invoice)}>
+                          Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleDownloadPdf(invoice)}>
+                          Download PDF
+                        </DropdownMenuItem>
                         <DropdownMenuItem
                           className="text-destructive focus:text-destructive"
                           onClick={() => deleteInvoice(invoice.id)}
@@ -205,11 +229,27 @@ export default function InvoicesPage() {
           </Table>
         </CardContent>
       </Card>
+      
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Edit Invoice</DialogTitle>
+          </DialogHeader>
+          {editingInvoice && (
+            <CreateInvoiceForm
+              onSuccess={(data) => handleUpdateInvoice({ ...editingInvoice, ...data, amount: data.items.reduce((acc, i) => acc + i.price * i.quantity, 0)})}
+              onClose={() => setIsEditDialogOpen(false)}
+              initialData={editingInvoice}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!selectedInvoice} onOpenChange={(open) => !open && setSelectedInvoice(null)}>
         <DialogContent className="sm:max-w-3xl">
           {selectedInvoice && (
             <InvoicePreview
+              ref={invoicePreviewRef}
               invoice={selectedInvoice}
               onClose={() => setSelectedInvoice(null)}
             />

@@ -6,14 +6,14 @@ import { Button } from '@/components/ui/button';
 import { DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Separator } from './ui/separator';
 import { Printer, Share2, Phone } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, forwardRef, useImperativeHandle } from 'react';
 
 type InvoicePreviewProps = {
   invoice: Invoice;
   onClose: () => void;
 };
 
-export function InvoicePreview({ invoice, onClose }: InvoicePreviewProps) {
+export const InvoicePreview = forwardRef(({ invoice, onClose }: InvoicePreviewProps, ref) => {
   const printRef = useRef<HTMLDivElement>(null);
 
   const handlePrint = () => {
@@ -53,6 +53,10 @@ export function InvoicePreview({ invoice, onClose }: InvoicePreviewProps) {
       }
     }
   };
+
+  useImperativeHandle(ref, () => ({
+    handlePrint,
+  }));
 
   const handleShare = () => {
     const message = `Dear ${invoice.customerName}, here is your invoice ${invoice.invoiceNumber} for ৳${invoice.amount.toFixed(2)}. Thank you for your business!`;
@@ -131,4 +135,6 @@ export function InvoicePreview({ invoice, onClose }: InvoicePreviewProps) {
       </div>
     </div>
   );
-}
+});
+
+InvoicePreview.displayName = "InvoicePreview";
