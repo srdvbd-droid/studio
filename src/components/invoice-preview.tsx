@@ -47,7 +47,11 @@ export function InvoicePreview({ invoice, onClose }: InvoicePreviewProps) {
 
   const handleShare = () => {
     const message = `Dear ${invoice.customerName}, here is your invoice ${invoice.invoiceNumber} for ৳${invoice.amount.toFixed(2)}. Thank you!`;
-    const whatsappUrl = `https://wa.me/${invoice.customerPhone}?text=${encodeURIComponent(message)}`;
+    let phoneNumber = invoice.customerPhone.replace(/[^0-9]/g, ''); // Remove non-numeric characters
+    if (!phoneNumber.startsWith('88')) {
+        phoneNumber = '88' + phoneNumber;
+    }
+    const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
     window.open(whatsappUrl, '_blank');
   };
 
