@@ -6,8 +6,9 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  CardDescription,
 } from '@/components/ui/card';
-import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3 } from 'lucide-react';
+import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, List, CircleDollarSign } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import InvoicesPage from './invoices/page';
 import RepairsPage from './repairs/page';
@@ -19,8 +20,41 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useEffect, useState } from 'react';
+import type { Invoice, Repair, Customer } from '@/lib/types';
+import { invoices as initialInvoices, repairs as initialRepairs, customers as initialCustomers } from '@/lib/data';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+import { statusStyles as invoiceStatusStyles } from './invoices/page';
+import { statusStyles as repairStatusStyles } from './repairs/page';
+
 
 function DashboardComponent() {
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [repairs, setRepairs] = useState<Repair[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+
+  useEffect(() => {
+    const storedInvoices = localStorage.getItem('invoices');
+    setInvoices(storedInvoices ? JSON.parse(storedInvoices) : initialInvoices);
+    
+    const storedRepairs = localStorage.getItem('repairs');
+    setRepairs(storedRepairs ? JSON.parse(storedRepairs) : initialRepairs);
+
+    const storedCustomers = localStorage.getItem('customers');
+    setCustomers(storedCustomers ? JSON.parse(storedCustomers) : initialCustomers);
+  }, []);
+
+  const totalRevenue = invoices
+    .filter(inv => inv.status === 'Paid')
+    .reduce((sum, inv) => sum + inv.amount, 0);
+
+  const pendingRepairs = repairs.filter(r => r.status === 'In Progress' || r.status === 'Pending').length;
+
+  const recentInvoices = [...invoices].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
+  const recentRepairs = [...repairs].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
+
+
   return (
     <div className="flex flex-col gap-6">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -30,8 +64,8 @@ function DashboardComponent() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">৳45,231.89</div>
-            <p className="text-xs text-muted-foreground">+20.1% from last month</p>
+            <div className="text-2xl font-bold">৳{totalRevenue.toFixed(2)}</div>
+            <p className="text-xs text-muted-foreground">Based on paid invoices</p>
           </CardContent>
         </Card>
         <Card>
@@ -40,31 +74,77 @@ function DashboardComponent() {
             <Wrench className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+12</div>
-            <p className="text-xs text-muted-foreground">+180.1% from last month</p>
+            <div className="text-2xl font-bold">+{pendingRepairs}</div>
+            <p className="text-xs text-muted-foreground">Pending or in progress</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">New Customers</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Customers</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+23</div>
-            <p className="text-xs text-muted-foreground">+19% from last month</p>
+            <div className="text-2xl font-bold">{customers.length}</div>
+            <p className="text-xs text-muted-foreground">Total customers in database</p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="flex flex-col">
           <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
+            <CardTitle>Recent Invoices</CardTitle>
+            <CardDescription>Last 5 invoices created.</CardDescription>
           </CardHeader>
           <CardContent className="flex-grow">
-            <p className="text-sm text-muted-foreground">
-              No recent activity to show.
-            </p>
+            {recentInvoices.length > 0 ? (
+               <ul className="space-y-3">
+                {recentInvoices.map(invoice => (
+                  <li key={invoice.id} className="flex justify-between items-center">
+                    <div>
+                      <p className="font-medium">{invoice.customerName} - {invoice.invoiceNumber}</p>
+                      <p className="text-sm text-muted-foreground">{invoice.date}</p>
+                    </div>
+                    <div className="text-right">
+                       <p className="font-medium">৳{invoice.amount.toFixed(2)}</p>
+                       <Badge variant="outline" className={cn("border text-xs", invoiceStatusStyles[invoice.status])}>{invoice.status}</Badge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No recent invoices to show.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        <Card className="flex flex-col">
+          <CardHeader>
+            <CardTitle>Recent Repairs</CardTitle>
+             <CardDescription>Last 5 repairs logged.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex-grow">
+             {recentRepairs.length > 0 ? (
+               <ul className="space-y-3">
+                {recentRepairs.map(repair => (
+                  <li key={repair.id} className="flex justify-between items-center">
+                    <div>
+                      <p className="font-medium">{repair.customerName} - <span className="text-muted-foreground">{repair.device}</span></p>
+                       <p className="text-sm text-muted-foreground">{repair.createdAt}</p>
+                    </div>
+                     <div className="text-right">
+                       <p className="font-medium">৳{repair.cost.toFixed(2)}</p>
+                       <Badge variant="outline" className={cn("border text-xs", repairStatusStyles[repair.status])}>{repair.status}</Badge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No recent repairs to show.
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>

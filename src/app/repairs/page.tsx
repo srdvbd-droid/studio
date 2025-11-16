@@ -30,7 +30,7 @@ import type { Repair, RepairStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 
-const statusStyles: Record<RepairStatus, string> = {
+export const statusStyles: Record<RepairStatus, string> = {
   Completed: 'bg-green-500/20 text-green-700 hover:bg-green-500/30',
   'In Progress': 'bg-blue-500/20 text-blue-700 hover:bg-blue-500/30',
   Pending: 'bg-yellow-500/20 text-yellow-700 hover:bg-yellow-500/30',
@@ -50,7 +50,7 @@ export default function RepairsPage() {
   }, []);
 
   useEffect(() => {
-    if (repairs.length > 0) {
+    if (repairs.length > 0 || localStorage.getItem('repairs')) {
       localStorage.setItem('repairs', JSON.stringify(repairs));
     }
   }, [repairs]);

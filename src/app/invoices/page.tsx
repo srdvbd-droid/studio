@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/dialog';
 import { InvoicePreview } from '@/components/invoice-preview';
 
-const statusStyles: Record<InvoiceStatus, string> = {
+export const statusStyles: Record<InvoiceStatus, string> = {
   Paid: 'bg-green-500/20 text-green-700 hover:bg-green-500/30',
   Due: 'bg-yellow-500/20 text-yellow-700 hover:bg-yellow-500/30',
   Overdue: 'bg-red-500/20 text-red-700 hover:bg-red-500/30',
