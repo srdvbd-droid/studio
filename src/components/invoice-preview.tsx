@@ -25,17 +25,26 @@ export function InvoicePreview({ invoice, onClose }: InvoicePreviewProps) {
         // Basic styling for print
         printWindow.document.write(`
           <style>
-            body { font-family: sans-serif; margin: 20px; }
-            table { width: 100%; border-collapse: collapse; }
-            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-            th { background-color: #f2f2f2; }
+            @import url('https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+            body { font-family: 'PT Sans', sans-serif; margin: 20px; color: #333; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+            th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+            th { background-color: #f2f2f2; font-weight: bold; }
             .no-print { display: none; }
-            .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
-            .total { text-align: right; font-weight: bold; margin-top: 20px; font-size: 1.2em; }
+            .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; border-bottom: 2px solid #f2f2f2; padding-bottom: 20px;}
+            .header div:first-child {flex: 1;}
+            .header div:last-child {text-align: right; flex: 1;}
+            .bill-to { margin-top: 30px; margin-bottom: 30px;}
+            .total { text-align: right; font-weight: bold; margin-top: 20px; font-size: 1.2em; padding: 10px; background-color: #f9f9f9; border-top: 2px solid #ddd;}
+            h2 { color: #E63946; font-size: 2em; margin: 0; }
+            h3 { font-size: 1.5em; margin: 0; }
           </style>
         `);
         printWindow.document.write('</head><body>');
-        printWindow.document.write(printContent.innerHTML);
+        const contentToPrint = printContent.cloneNode(true) as HTMLElement;
+        // This will hide the action buttons in the print view
+        contentToPrint.querySelectorAll('.no-print-section').forEach(el => el.remove());
+        printWindow.document.write(contentToPrint.innerHTML);
         printWindow.document.write('</body></html>');
         printWindow.document.close();
         printWindow.focus();
@@ -46,7 +55,7 @@ export function InvoicePreview({ invoice, onClose }: InvoicePreviewProps) {
   };
 
   const handleShare = () => {
-    const message = `Dear ${invoice.customerName}, here is your invoice ${invoice.invoiceNumber} for ৳${invoice.amount.toFixed(2)}. Thank you!`;
+    const message = `Dear ${invoice.customerName}, here is your invoice ${invoice.invoiceNumber} for ৳${invoice.amount.toFixed(2)}. Thank you for your business!`;
     let phoneNumber = invoice.customerPhone.replace(/[^0-9]/g, ''); // Remove non-numeric characters
     if (!phoneNumber.startsWith('88')) {
         phoneNumber = '88' + phoneNumber;
@@ -64,63 +73,61 @@ export function InvoicePreview({ invoice, onClose }: InvoicePreviewProps) {
         </DialogDescription>
       </DialogHeader>
 
-      <div ref={printRef} className="p-6 rounded-lg border bg-card text-card-foreground">
-        <div className="header">
-          <div>
-            <h2 className="text-2xl font-bold text-primary">Maa Telecom</h2>
-            <p>Your business address here</p>
+      <div>
+        <div ref={printRef} className="p-6 rounded-lg border bg-card text-card-foreground">
+          <div className="header">
+            <div>
+              <h2 className="text-2xl font-bold text-primary">Maa Telecom</h2>
+              <p className="text-muted-foreground">Your business address here</p>
+            </div>
+            <div>
+              <h3 className="text-xl font-semibold">Invoice #{invoice.invoiceNumber}</h3>
+              <p>Date: {invoice.date}</p>
+              <p>Delivery Date: {invoice.deliveryDate}</p>
+            </div>
           </div>
-          <div>
-            <h3 className="text-xl font-semibold">Invoice #{invoice.invoiceNumber}</h3>
-            <p>Date: {invoice.date}</p>
-            <p>Delivery Date: {invoice.deliveryDate}</p>
+
+          <div className="bill-to">
+            <h4 className="font-semibold mb-2">Bill To:</h4>
+            <p className="font-bold">{invoice.customerName}</p>
+            <p>{invoice.customerAddress}</p>
+            <p className="flex items-center">
+              <Phone className="inline-block h-4 w-4 mr-2" />
+              {invoice.customerPhone}
+            </p>
           </div>
-        </div>
-
-        <Separator className="my-4" />
-
-        <div>
-          <h4 className="font-semibold mb-2">Bill To:</h4>
-          <p className="font-bold">{invoice.customerName}</p>
-          <p>{invoice.customerAddress}</p>
-          <p>
-            <Phone className="inline-block h-4 w-4 mr-1" />
-            {invoice.customerPhone}
-          </p>
-        </div>
-
-        <Separator className="my-4" />
-        
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b">
-              <th className="text-left p-2">Item Description</th>
-              <th className="text-center p-2">Quantity</th>
-              <th className="text-right p-2">Price</th>
-              <th className="text-right p-2">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoice.items.map((item, index) => (
-              <tr key={index} className="border-b">
-                <td className="p-2">{item.description}</td>
-                <td className="text-center p-2">{item.quantity}</td>
-                <td className="text-right p-2">৳{item.price.toFixed(2)}</td>
-                <td className="text-right p-2">৳{(item.quantity * item.price).toFixed(2)}</td>
+          
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b">
+                <th className="text-left p-2">Item Description</th>
+                <th className="text-center p-2">Quantity</th>
+                <th className="text-right p-2">Price</th>
+                <th className="text-right p-2">Total</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {invoice.items.map((item, index) => (
+                <tr key={index} className="border-b">
+                  <td className="p-2">{item.description}</td>
+                  <td className="text-center p-2">{item.quantity}</td>
+                  <td className="text-right p-2">৳{item.price.toFixed(2)}</td>
+                  <td className="text-right p-2">৳{(item.quantity * item.price).toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
-        <div className="total">
-          Grand Total: ৳{invoice.amount.toFixed(2)}
+          <div className="total">
+            Grand Total: ৳{invoice.amount.toFixed(2)}
+          </div>
         </div>
-      </div>
-      
-      <div className="flex justify-end gap-2 mt-4">
-        <Button variant="outline" onClick={onClose}>Close</Button>
-        <Button onClick={handlePrint}><Printer className="mr-2 h-4 w-4" /> Print</Button>
-        <Button onClick={handleShare}><Share2 className="mr-2 h-4 w-4" /> Share on WhatsApp</Button>
+        
+        <div className="flex justify-end gap-2 mt-4 no-print-section">
+          <Button variant="outline" onClick={onClose}>Close</Button>
+          <Button onClick={handlePrint}><Printer className="mr-2 h-4 w-4" /> Print / Save PDF</Button>
+          <Button onClick={handleShare}><Share2 className="mr-2 h-4 w-4" /> Share on WhatsApp</Button>
+        </div>
       </div>
     </div>
   );
