@@ -23,7 +23,6 @@ export type Repair = {
 export type InvoiceStatus = "Paid" | "Due" | "Overdue";
 
 export type InvoiceItem = {
-  id: string;
   description: string;
   quantity: number;
   price: number;

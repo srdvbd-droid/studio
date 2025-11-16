@@ -97,8 +97,8 @@ export function InvoicePreview({ invoice, onClose }: InvoicePreviewProps) {
             </tr>
           </thead>
           <tbody>
-            {invoice.items.map((item) => (
-              <tr key={item.id} className="border-b">
+            {invoice.items.map((item, index) => (
+              <tr key={index} className="border-b">
                 <td className="p-2">{item.description}</td>
                 <td className="text-center p-2">{item.quantity}</td>
                 <td className="text-right p-2">৳{item.price.toFixed(2)}</td>
