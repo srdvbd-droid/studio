@@ -26,8 +26,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
-import { invoices as initialInvoices } from '@/lib/data';
-import type { Invoice, InvoiceStatus } from '@/lib/types';
+import { invoices as initialInvoices, customers as initialCustomers } from '@/lib/data';
+import type { Invoice, InvoiceStatus, Customer } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { CreateInvoiceForm } from '@/components/create-invoice-form';
@@ -48,6 +48,7 @@ const statusStyles: Record<InvoiceStatus, string> = {
 
 export default function InvoicesPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
 
@@ -58,6 +59,13 @@ export default function InvoicesPage() {
     } else {
       setInvoices(initialInvoices);
     }
+
+    const storedCustomers = localStorage.getItem('customers');
+    if (storedCustomers) {
+      setCustomers(JSON.parse(storedCustomers));
+    } else {
+      setCustomers(initialCustomers);
+    }
   }, []);
 
   useEffect(() => {
@@ -65,6 +73,12 @@ export default function InvoicesPage() {
       localStorage.setItem('invoices', JSON.stringify(invoices));
     }
   }, [invoices]);
+
+  useEffect(() => {
+    if (customers.length > 0) {
+      localStorage.setItem('customers', JSON.stringify(customers));
+    }
+  }, [customers]);
 
   const handleAddInvoice = (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
     const newInvoice: Invoice = {
@@ -74,7 +88,32 @@ export default function InvoicesPage() {
     };
     const updatedInvoices = [newInvoice, ...invoices];
     setInvoices(updatedInvoices);
-    localStorage.setItem('invoices', JSON.stringify(updatedInvoices));
+
+    // Create or update customer profile
+    const existingCustomer = customers.find(c => c.phone === newInvoice.customerPhone);
+
+    if (existingCustomer) {
+      // Optionally update existing customer details, for now we just ensure they exist
+      const updatedCustomers = customers.map(c => 
+        c.id === existingCustomer.id 
+          ? { ...c, repairs: c.repairs + 1, spent: c.spent + newInvoice.amount } // Example update
+          : c
+      );
+      setCustomers(updatedCustomers);
+    } else {
+      const newCustomer: Customer = {
+        id: `C${(customers.length + 1).toString().padStart(3, '0')}`,
+        name: newInvoice.customerName,
+        email: '', // No email in invoice form, so defaulting to empty
+        phone: newInvoice.customerPhone,
+        repairs: 1,
+        spent: newInvoice.amount,
+        avatarUrl: `https://picsum.photos/seed/${customers.length + 1}/100/100`,
+      };
+      const updatedCustomers = [...customers, newCustomer];
+      setCustomers(updatedCustomers);
+    }
+    
     setSelectedInvoice(newInvoice); // Show preview after creation
   };
 
