@@ -7,12 +7,18 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { DollarSign, Users, Wrench } from 'lucide-react';
+import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import InvoicesPage from './invoices/page';
 import RepairsPage from './repairs/page';
 import CustomersPage from './customers/page';
 import ReportsPage from './reports/page';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 function DashboardComponent() {
   return (
@@ -68,16 +74,34 @@ function DashboardComponent() {
 
 
 export default function Page() {
+  const navItems = [
+    { value: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { value: 'invoices', label: 'Invoices', icon: FileText },
+    { value: 'repairs', label: 'Repairs', icon: Wrench },
+    { value: 'customers', label: 'Customers', icon: Users },
+    { value: 'reports', label: 'Reports', icon: BarChart3 },
+  ];
+
   return (
     <Tabs defaultValue="dashboard" className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
-         <TabsList>
-          <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
-          <TabsTrigger value="invoices">Invoices</TabsTrigger>
-          <TabsTrigger value="repairs">Repairs</TabsTrigger>
-          <TabsTrigger value="customers">Customers</TabsTrigger>
-          <TabsTrigger value="reports">Reports</TabsTrigger>
-        </TabsList>
+        <TooltipProvider>
+          <TabsList>
+            {navItems.map((item) => (
+              <Tooltip key={item.value}>
+                <TooltipTrigger asChild>
+                  <TabsTrigger value={item.value}>
+                    <item.icon className="h-5 w-5" />
+                    <span className="sr-only">{item.label}</span>
+                  </TabsTrigger>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>{item.label}</p>
+                </TooltipContent>
+              </Tooltip>
+            ))}
+          </TabsList>
+        </TooltipProvider>
       </div>
       <TabsContent value="dashboard">
         <DashboardComponent />
