@@ -66,13 +66,19 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
       items: [{ description: '', quantity: 1, price: 0 }],
     },
   });
-  const [totalAmount, setTotalAmount] = useState(0);
 
   const calculateTotal = () => {
     const items = form.getValues('items');
     const total = items.reduce((acc, item) => acc + (item.quantity * item.price), 0);
-    setTotalAmount(total);
+    return total;
   }
+  
+  // We use a state for the total amount to ensure the UI updates reactively.
+  const [totalAmount, setTotalAmount] = useState(calculateTotal());
+
+  const handleItemChange = () => {
+    setTotalAmount(calculateTotal());
+  };
 
   const addItem = () => {
     const items = form.getValues('items');
@@ -82,11 +88,11 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
   const removeItem = (index: number) => {
     const items = form.getValues('items');
     form.setValue('items', items.filter((_, i) => i !== index));
-    calculateTotal();
+    handleItemChange();
   }
 
   const onSubmit = (values: CreateInvoiceFormValues) => {
-    const amount = values.items.reduce((acc, item) => acc + item.quantity * item.price, 0);
+    const amount = calculateTotal();
     const newInvoice: Omit<Invoice, 'id' | 'invoiceNumber'> = {
       ...values,
       date: new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short'}),
@@ -178,7 +184,7 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
                       selected={field.value}
                       onSelect={field.onChange}
                       disabled={(date) =>
-                        date < new Date() || date < new Date("1900-01-01")
+                        date < new Date(new Date().setDate(new Date().getDate() - 1))
                       }
                       initialFocus
                     />
@@ -222,7 +228,7 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
                       render={({ field }) => (
                           <FormItem>
                               <FormControl>
-                                  <Textarea placeholder="Description" {...field} onBlur={calculateTotal} className="min-h-[40px] h-10"/>
+                                  <Textarea placeholder="Description" {...field} onBlur={handleItemChange} className="min-h-[40px] h-10"/>
                               </FormControl>
                               <FormMessage />
                           </FormItem>
@@ -234,7 +240,7 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
                       render={({ field }) => (
                           <FormItem>
                               <FormControl>
-                                  <Input type="number" placeholder="Pcs" {...field} onBlur={calculateTotal} />
+                                  <Input type="number" placeholder="Pcs" {...field} onBlur={handleItemChange} />
                               </FormControl>
                               <FormMessage />
                           </FormItem>
@@ -248,7 +254,7 @@ export function CreateInvoiceForm({ onSuccess, onClose }: CreateInvoiceFormProps
                             <div className="relative">
                                 <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">৳</span>
                                 <FormControl>
-                                    <Input type="number" placeholder="Price" className="pl-7" {...field} onBlur={calculateTotal}/>
+                                    <Input type="number" placeholder="Price" className="pl-7" {...field} onBlur={handleItemChange}/>
                                 </FormControl>
                             </div>
                               <FormMessage />

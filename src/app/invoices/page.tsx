@@ -38,6 +38,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { InvoicePreview } from '@/components/invoice-preview';
 
 const statusStyles: Record<InvoiceStatus, string> = {
   Paid: 'bg-green-500/20 text-green-700 hover:bg-green-500/30',
@@ -47,7 +48,8 @@ const statusStyles: Record<InvoiceStatus, string> = {
 
 export default function InvoicesPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
 
   useEffect(() => {
     const storedInvoices = localStorage.getItem('invoices');
@@ -70,7 +72,10 @@ export default function InvoicesPage() {
       invoiceNumber: `INV${(invoices.length + 1).toString().padStart(3, '0')}`,
       ...newInvoiceData,
     };
-    setInvoices([newInvoice, ...invoices]);
+    const updatedInvoices = [newInvoice, ...invoices];
+    setInvoices(updatedInvoices);
+    localStorage.setItem('invoices', JSON.stringify(updatedInvoices));
+    setSelectedInvoice(newInvoice); // Show preview after creation
   };
 
   const deleteInvoice = (id: string) => {
@@ -82,7 +87,7 @@ export default function InvoicesPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Invoices">
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
           <DialogTrigger asChild>
             <Button>
               <PlusCircle className="mr-2 h-4 w-4" />
@@ -95,7 +100,7 @@ export default function InvoicesPage() {
             </DialogHeader>
             <CreateInvoiceForm
               onSuccess={handleAddInvoice}
-              onClose={() => setIsDialogOpen(false)}
+              onClose={() => setIsCreateDialogOpen(false)}
             />
           </DialogContent>
         </Dialog>
@@ -141,7 +146,9 @@ export default function InvoicesPage() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem>View Details</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSelectedInvoice(invoice)}>
+                          View Details
+                        </DropdownMenuItem>
                         <DropdownMenuItem>Edit</DropdownMenuItem>
                         <DropdownMenuItem>Download PDF</DropdownMenuItem>
                         <DropdownMenuItem
@@ -159,6 +166,17 @@ export default function InvoicesPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <Dialog open={!!selectedInvoice} onOpenChange={(open) => !open && setSelectedInvoice(null)}>
+        <DialogContent className="sm:max-w-3xl">
+          {selectedInvoice && (
+            <InvoicePreview
+              invoice={selectedInvoice}
+              onClose={() => setSelectedInvoice(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
