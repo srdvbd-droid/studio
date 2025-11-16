@@ -28,9 +28,18 @@ import { products as initialProducts } from '@/lib/data';
 import type { Product } from '@/lib/types';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { CreateProductForm } from '@/components/create-product-form';
 
 export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
 
   useEffect(() => {
     const storedProducts = localStorage.getItem('products');
@@ -47,6 +56,15 @@ export default function ProductsPage() {
     }
   }, [products]);
 
+  const handleAddProduct = (newProductData: Omit<Product, 'id'>) => {
+    const newProduct: Product = {
+      id: `PROD${(products.length + 1).toString().padStart(3, '0')}`,
+      ...newProductData,
+    };
+    const updatedProducts = [newProduct, ...products];
+    setProducts(updatedProducts);
+  };
+
   const deleteProduct = (id: string) => {
     const updatedProducts = products.filter((product) => product.id !== id);
     setProducts(updatedProducts);
@@ -55,10 +73,23 @@ export default function ProductsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Products">
-        <Button>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add Product
-        </Button>
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+          <DialogTrigger asChild>
+            <Button>
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Add Product
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add New Product</DialogTitle>
+            </DialogHeader>
+            <CreateProductForm
+              onSuccess={handleAddProduct}
+              onClose={() => setIsCreateDialogOpen(false)}
+            />
+          </DialogContent>
+        </Dialog>
       </PageHeader>
       <Card>
         <CardHeader>
