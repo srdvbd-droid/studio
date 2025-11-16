@@ -21,7 +21,7 @@ export const InvoicePreview = forwardRef(({ invoice, onClose }: InvoicePreviewPr
     if (printContent) {
       const printWindow = window.open('', '', 'height=800,width=800');
       if (printWindow) {
-        printWindow.document.write('<html><head><title>Print Invoice</title>');
+        printWindow.document.write(`<html><head><title>${`Invoice ${invoice.invoiceNumber}`}</title>`);
         // Basic styling for print
         printWindow.document.write(`
           <style>
