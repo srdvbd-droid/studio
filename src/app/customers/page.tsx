@@ -6,6 +6,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -24,7 +25,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Download } from 'lucide-react';
 import { customers as initialCustomers } from '@/lib/data';
 import { Customer } from '@/lib/types';
 import { useEffect, useState } from 'react';
@@ -53,6 +54,26 @@ export default function CustomersPage() {
     localStorage.setItem('customers', JSON.stringify(updatedCustomers));
   };
 
+  const downloadCSV = () => {
+    const headers = ['Name', 'Phone', 'Email', 'Repairs', 'Total Spent'];
+    const csvRows = [
+      headers.join(','),
+      ...customers.map(c => [c.name, c.phone, c.email, c.repairs, `"${c.spent.toFixed(2)}"`].join(','))
+    ];
+    const csvContent = csvRows.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    if (link.href) {
+        URL.revokeObjectURL(link.href);
+    }
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.setAttribute('download', 'customers.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
 
   return (
     <div className="flex flex-col gap-6">
@@ -73,9 +94,8 @@ export default function CustomersPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
+                <TableHead>Customer</TableHead>
                 <TableHead>Email</TableHead>
-                <TableHead>Phone</TableHead>
                 <TableHead className="text-center">Repairs</TableHead>
                 <TableHead className="text-right">Total Spent</TableHead>
                 <TableHead>
@@ -94,11 +114,13 @@ export default function CustomersPage() {
                           {customer.name.charAt(0)}
                         </AvatarFallback>
                       </Avatar>
-                      <span className="font-medium">{customer.name}</span>
+                      <div>
+                        <span className="font-medium">{customer.name}</span>
+                        <div className="text-sm text-muted-foreground">{customer.phone}</div>
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell>{customer.email}</TableCell>
-                  <TableCell>{customer.phone}</TableCell>
                   <TableCell className="text-center">{customer.repairs}</TableCell>
                   <TableCell className="text-right">৳{customer.spent.toFixed(2)}</TableCell>
                   <TableCell className="text-right">
@@ -126,6 +148,12 @@ export default function CustomersPage() {
             </TableBody>
           </Table>
         </CardContent>
+        <CardFooter className="justify-end">
+          <Button onClick={downloadCSV}>
+            <Download className="mr-2 h-4 w-4" />
+            Download as XLS
+          </Button>
+        </CardFooter>
       </Card>
     </div>
   );
