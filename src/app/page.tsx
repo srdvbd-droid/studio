@@ -156,12 +156,12 @@ function DashboardComponent() {
 
 export default function Page() {
   const navItems = [
-    { value: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { value: 'invoices', label: 'Invoices', icon: FileText },
-    { value: 'repairs', label: 'Repairs', icon: Wrench },
-    { value: 'customers', label: 'Customers', icon: Users },
-    { value: 'products', label: 'Products', icon: Package },
-    { value: 'reports', label: 'Reports', icon: BarChart3 },
+    { value: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'text-sky-500' },
+    { value: 'invoices', label: 'Invoices', icon: FileText, color: 'text-emerald-500' },
+    { value: 'repairs', label: 'Repairs', icon: Wrench, color: 'text-orange-500' },
+    { value: 'customers', label: 'Customers', icon: Users, color: 'text-blue-500' },
+    { value: 'products', label: 'Products', icon: Package, color: 'text-purple-500' },
+    { value: 'reports', label: 'Reports', icon: BarChart3, color: 'text-red-500' },
   ];
 
   return (
@@ -173,7 +173,7 @@ export default function Page() {
               <Tooltip key={item.value}>
                 <TooltipTrigger asChild>
                   <TabsTrigger value={item.value} className="h-28 w-28 flex-col gap-2 rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                    <item.icon className="h-10 w-10" />
+                    <item.icon className={cn("h-10 w-10", item.color)} />
                     <span className="text-sm">{item.label}</span>
                   </TabsTrigger>
                 </TooltipTrigger>
