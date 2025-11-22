@@ -168,13 +168,13 @@ export default function Page() {
     <Tabs defaultValue="dashboard" className="flex flex-col gap-6">
       <div className="flex items-center justify-center">
         <TooltipProvider>
-          <TabsList className="h-auto p-2 gap-2">
+          <TabsList className="h-auto p-2 gap-2 flex-wrap">
             {navItems.map((item) => (
               <Tooltip key={item.value}>
                 <TooltipTrigger asChild>
-                  <TabsTrigger value={item.value} className="h-16 w-16 flex-col gap-1">
-                    <item.icon className="h-6 w-6" />
-                    <span className="text-xs">{item.label}</span>
+                  <TabsTrigger value={item.value} className="h-28 w-28 flex-col gap-2">
+                    <item.icon className="h-10 w-10" />
+                    <span className="text-sm">{item.label}</span>
                   </TabsTrigger>
                 </TooltipTrigger>
                 <TooltipContent>
