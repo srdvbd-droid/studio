@@ -10,10 +10,10 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { MonthlySummaryChart } from '@/components/charts/monthly-summary-chart';
-import { DollarSign, TrendingDown, TrendingUp } from 'lucide-react';
+import { DollarSign, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Invoice, Repair } from '@/lib/types';
-import { invoices as initialInvoices, repairs as initialRepairs } from '@/lib/data';
+import { Invoice, Repair, Customer } from '@/lib/types';
+import { invoices as initialInvoices, repairs as initialRepairs, customers as initialCustomers } from '@/lib/data';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DateRange } from 'react-day-picker';
 import { addDays, format, startOfMonth, endOfMonth, isWithinInterval, parse } from 'date-fns';
@@ -33,12 +33,15 @@ type ReportStats = {
   totalIncome: number;
   totalExpenses: number;
   netProfit: number;
+  newCustomers: number;
+  totalCustomers: number;
   chartData: ReportData[];
 };
 
 export default function ReportsPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [repairs, setRepairs] = useState<Repair[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [reportData, setReportData] = useState<ReportStats | null>(null);
   const [date, setDate] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
@@ -51,6 +54,9 @@ export default function ReportsPage() {
 
     const storedRepairs = localStorage.getItem('repairs');
     setRepairs(storedRepairs ? JSON.parse(storedRepairs) : initialRepairs);
+
+    const storedCustomers = localStorage.getItem('customers');
+    setCustomers(storedCustomers ? JSON.parse(storedCustomers) : initialCustomers);
   }, []);
 
   const generateReport = (startDate: Date, endDate: Date) => {
@@ -64,15 +70,25 @@ export default function ReportsPage() {
        return isWithinInterval(repairDate, { start: startDate, end: endDate });
     });
 
+    const customerFirstInvoiceDate: Record<string, Date> = {};
+    [...invoices].sort((a,b) => parse(a.date, 'M/d/yy, h:mm:ss a', new Date()).getTime() - parse(b.date, 'M/d/yy, h:mm:ss a', new Date()).getTime()).forEach(invoice => {
+        if (!customerFirstInvoiceDate[invoice.customerPhone]) {
+            customerFirstInvoiceDate[invoice.customerPhone] = parse(invoice.date, 'M/d/yy, h:mm:ss a', new Date());
+        }
+    });
+
+    const newCustomers = Object.values(customerFirstInvoiceDate).filter(d => isWithinInterval(d, { start: startDate, end: endDate })).length;
+
     const totalIncome = filteredInvoices.reduce((acc, item) => acc + item.amount, 0);
     const totalExpenses = filteredRepairs.reduce((acc, item) => acc + item.cost, 0);
     const netProfit = totalIncome - totalExpenses;
+    const totalCustomers = customers.length;
 
     const chartData = [
         { month: 'Report', income: totalIncome, expenses: totalExpenses }
     ];
 
-    setReportData({ totalIncome, totalExpenses, netProfit, chartData });
+    setReportData({ totalIncome, totalExpenses, netProfit, newCustomers, totalCustomers, chartData });
   };
   
   const handleTabChange = (value: string) => {
@@ -102,13 +118,12 @@ export default function ReportsPage() {
   }
   
   useEffect(() => {
-    if(invoices.length > 0 || repairs.length > 0) {
-      // Generate initial monthly report
-      const fromDate = startOfMonth(new Date());
-      const toDate = endOfMonth(new Date());
+    if(invoices.length > 0 || repairs.length > 0 || customers.length > 0) {
+      const fromDate = date?.from || startOfMonth(new Date());
+      const toDate = date?.to || endOfMonth(new Date());
       generateReport(fromDate, toDate);
     }
-  }, [invoices, repairs]);
+  }, [invoices, repairs, customers]);
 
   useEffect(() => {
     if (date?.from && date?.to) {
@@ -170,7 +185,7 @@ export default function ReportsPage() {
 
         {reportData ? (
         <>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mt-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5 mt-4">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Total Income</CardTitle>
@@ -199,6 +214,26 @@ export default function ReportsPage() {
               <CardContent>
                 <div className="text-2xl font-bold text-primary">৳{(reportData.netProfit).toLocaleString()}</div>
                 <p className="text-xs text-muted-foreground">Income - Expenses</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">New Customers</CardTitle>
+                <Users className="h-4 w-4 text-blue-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">+{reportData.newCustomers}</div>
+                <p className="text-xs text-muted-foreground">In selected period</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Customers</CardTitle>
+                <Users className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{reportData.totalCustomers}</div>
+                <p className="text-xs text-muted-foreground">All customers</p>
               </CardContent>
             </Card>
           </div>
