@@ -213,6 +213,7 @@ export default function InvoicesPage() {
               <TableRow>
                 <TableHead>Invoice #</TableHead>
                 <TableHead>Customer</TableHead>
+                <TableHead>Mobile Number</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Date</TableHead>
                 <TableHead>Delivery Date</TableHead>
@@ -227,6 +228,7 @@ export default function InvoicesPage() {
                 <TableRow key={invoice.id}>
                   <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
                   <TableCell>{invoice.customerName}</TableCell>
+                  <TableCell>{invoice.customerPhone}</TableCell>
                   <TableCell>
                     <Badge variant="outline" className={cn("border", statusStyles[invoice.status])}>
                       {invoice.status}
