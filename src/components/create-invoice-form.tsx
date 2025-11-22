@@ -180,7 +180,7 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }:
               <FormItem>
                 <FormLabel>Address</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="Enter customer address" {...field} />
+                    <Textarea placeholder="Enter customer address" {...field} className="min-h-[60px] h-15" />
                   </FormControl>
                 <FormMessage />
               </FormItem>
@@ -331,5 +331,7 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }:
     </Form>
   );
 }
+
+    
 
     
