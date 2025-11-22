@@ -31,10 +31,10 @@ import { cn } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 
 export const statusStyles: Record<RepairStatus, string> = {
-  Completed: 'bg-green-500/20 text-green-700 hover:bg-green-500/30',
-  'In Progress': 'bg-blue-500/20 text-blue-700 hover:bg-blue-500/30',
-  Pending: 'bg-yellow-500/20 text-yellow-700 hover:bg-yellow-500/30',
-  Cancelled: 'bg-gray-500/20 text-gray-700 hover:bg-gray-500/30',
+  Completed: 'bg-green-100 text-green-800 border-green-200',
+  'In Progress': 'bg-blue-100 text-blue-800 border-blue-200',
+  Pending: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+  Cancelled: 'bg-gray-100 text-gray-800 border-gray-200',
 };
 
 export default function RepairsPage() {

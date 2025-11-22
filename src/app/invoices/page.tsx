@@ -41,9 +41,9 @@ import {
 import { InvoicePreview } from '@/components/invoice-preview';
 
 export const statusStyles: Record<InvoiceStatus, string> = {
-  Paid: 'bg-green-500/20 text-green-700 hover:bg-green-500/30',
-  Due: 'bg-yellow-500/20 text-yellow-700 hover:bg-yellow-500/30',
-  Overdue: 'bg-red-500/20 text-red-700 hover:bg-red-500/30',
+  Paid: 'bg-green-100 text-green-800 border-green-200',
+  Due: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+  Overdue: 'bg-red-100 text-red-800 border-red-200',
 };
 
 export default function InvoicesPage() {
