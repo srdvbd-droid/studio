@@ -254,60 +254,66 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }:
         
         <div>
           <FormLabel>Items</FormLabel>
-          <div className="space-y-2">
+          <div className="space-y-3">
             {form.watch('items').map((item, index) => (
-              <div key={index} className="relative grid grid-cols-[1fr_80px_100px_40px] items-start gap-2">
+              <div key={index} className="relative p-3 border rounded-lg space-y-2">
                   <FormField
                       control={form.control}
                       name={`items.${index}.description`}
                       render={({ field }) => (
                           <FormItem>
+                              <FormLabel>Description</FormLabel>
                               <FormControl>
-                                  <Textarea placeholder="Description" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10"/>
+                                  <Textarea placeholder="Item description" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10"/>
                               </FormControl>
+                              {productSuggestions[index] && productSuggestions[index].length > 0 && (
+                                <div className="absolute z-10 w-full bg-background border border-muted rounded-md shadow-lg mt-1">
+                                    {productSuggestions[index].map(p => (
+                                        <div key={p.id} onClick={() => handleSuggestionClick(p, index)} className="p-2 cursor-pointer hover:bg-accent">
+                                            {p.name}
+                                        </div>
+                                    ))}
+                                </div>
+                              )}
                               <FormMessage />
                           </FormItem>
                       )}
                   />
-                  {productSuggestions[index] && productSuggestions[index].length > 0 && (
-                     <div className="absolute z-10 w-full bg-background border border-muted rounded-md shadow-lg mt-11">
-                        {productSuggestions[index].map(p => (
-                            <div key={p.id} onClick={() => handleSuggestionClick(p, index)} className="p-2 cursor-pointer hover:bg-accent">
-                                {p.name}
-                            </div>
-                        ))}
-                     </div>
-                  )}
-                  <FormField
-                      control={form.control}
-                      name={`items.${index}.quantity`}
-                      render={({ field }) => (
-                          <FormItem>
-                              <FormControl>
-                                  <Input type="number" placeholder="Pcs" {...field} onBlur={handleItemChange} />
-                              </FormControl>
-                              <FormMessage />
-                          </FormItem>
-                      )}
-                  />
-                  <FormField
-                      control={form.control}
-                      name={`items.${index}.price`}
-                      render={({ field }) => (
-                          <FormItem>
-                            <div className="relative">
-                                <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">৳</span>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                        control={form.control}
+                        name={`items.${index}.quantity`}
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Quantity</FormLabel>
                                 <FormControl>
-                                    <Input type="number" placeholder="Price" className="pl-7" {...field} onBlur={handleItemChange}/>
+                                    <Input type="number" placeholder="Pcs" {...field} onBlur={handleItemChange} />
                                 </FormControl>
-                            </div>
-                              <FormMessage />
-                          </FormItem>
-                      )}
-                  />
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name={`items.${index}.price`}
+                        render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Price</FormLabel>
+                              <div className="relative">
+                                  <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">৳</span>
+                                  <FormControl>
+                                      <Input type="number" placeholder="Price" className="pl-7" {...field} onBlur={handleItemChange}/>
+                                  </FormControl>
+                              </div>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                  </div>
                   {form.getValues('items').length > 1 && (
-                      <Button type="button" variant="destructive" size="icon" onClick={() => removeItem(index)}>
-                          <Trash2 className="h-4 w-4" />
+                      <Button type="button" variant="destructive" size="sm" onClick={() => removeItem(index)} className="absolute top-2 right-2">
+                          <Trash2 className="h-4 w-4 mr-1" /> Remove
                       </Button>
                   )}
               </div>
@@ -331,6 +337,8 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }:
     </Form>
   );
 }
+
+    
 
     
 
