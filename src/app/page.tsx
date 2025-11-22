@@ -156,24 +156,24 @@ function DashboardComponent() {
 
 export default function Page() {
   const navItems = [
-    { value: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'text-sky-500' },
-    { value: 'invoices', label: 'Invoices', icon: FileText, color: 'text-emerald-500' },
-    { value: 'repairs', label: 'Repairs', icon: Wrench, color: 'text-orange-500' },
-    { value: 'customers', label: 'Customers', icon: Users, color: 'text-blue-500' },
-    { value: 'products', label: 'Products', icon: Package, color: 'text-purple-500' },
-    { value: 'reports', label: 'Reports', icon: BarChart3, color: 'text-red-500' },
+    { value: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'bg-sky-500' },
+    { value: 'invoices', label: 'Invoices', icon: FileText, color: 'bg-emerald-500' },
+    { value: 'repairs', label: 'Repairs', icon: Wrench, color: 'bg-orange-500' },
+    { value: 'customers', label: 'Customers', icon: Users, color: 'bg-blue-500' },
+    { value: 'products', label: 'Products', icon: Package, color: 'bg-purple-500' },
+    { value: 'reports', label: 'Reports', icon: BarChart3, color: 'bg-red-500' },
   ];
 
   return (
     <Tabs defaultValue="dashboard" className="flex flex-col gap-6">
       <div className="flex items-center justify-center">
         <TooltipProvider>
-          <TabsList className="h-auto p-2 gap-2 flex-wrap bg-primary/10 rounded-full">
+          <TabsList className="h-auto p-2 gap-2 flex-wrap bg-transparent border-none rounded-full">
             {navItems.map((item) => (
               <Tooltip key={item.value}>
                 <TooltipTrigger asChild>
-                  <TabsTrigger value={item.value} className="h-28 w-28 flex-col gap-2 rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                    <item.icon className={cn("h-10 w-10", item.color)} />
+                  <TabsTrigger value={item.value} className={cn("h-28 w-28 flex-col gap-2 rounded-full text-white data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-2", item.color)}>
+                    <item.icon className="h-10 w-10" />
                     <span className="text-sm">{item.label}</span>
                   </TabsTrigger>
                 </TooltipTrigger>
