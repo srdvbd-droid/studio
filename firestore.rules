@@ -162,6 +162,21 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && isExistingDoc();
     }
 
+    /**
+     * @description Secures product records. Access is restricted to the owning user.
+     * @path        /users/{userId}/products/{productId}
+     * @allow       A user (uid: 'user_abc') can manage their own products.
+     * @deny        A different user (uid: 'user_xyz') cannot access products.
+     * @principle   Enforces strict data ownership and isolation.
+     */
+    match /users/{userId}/products/{productId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId);
+        allow update: if isOwner(userId) && isExistingDoc();
+        allow delete: if isOwner(userId) && isExistingDoc();
+    }
+
 
     // --------------------------------------------------------------------
     // Administrative Rules
