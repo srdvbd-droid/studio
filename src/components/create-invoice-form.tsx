@@ -288,13 +288,13 @@ export function CreateInvoiceForm({
           <div className="space-y-3">
             {form.watch('items').map((item, index) => (
               <div key={index} className="relative p-3 border rounded-lg space-y-2">
-                  <div className="grid grid-cols-[2fr_1fr_1fr] gap-4 items-start">
+                  <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr] gap-4 items-start">
                     <FormField
                         control={form.control}
                         name={`items.${index}.description`}
                         render={({ field }) => (
-                            <FormItem>
-                                {index === 0 && <FormLabel>Description</FormLabel>}
+                            <FormItem className="sm:col-span-1">
+                                {index === 0 && <FormLabel className="hidden sm:inline-block">Description</FormLabel>}
                                 <FormControl>
                                     <Textarea placeholder="Item description" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10"/>
                                 </FormControl>
@@ -316,7 +316,7 @@ export function CreateInvoiceForm({
                         name={`items.${index}.quantity`}
                         render={({ field }) => (
                             <FormItem>
-                                {index === 0 && <FormLabel>Quantity</FormLabel>}
+                                {index === 0 && <FormLabel className="hidden sm:inline-block">Quantity</FormLabel>}
                                 <FormControl>
                                     <Input type="number" placeholder="Pcs" {...field} onBlur={handleItemChange} />
                                 </FormControl>
@@ -329,7 +329,7 @@ export function CreateInvoiceForm({
                         name={`items.${index}.price`}
                         render={({ field }) => (
                             <FormItem>
-                              {index === 0 && <FormLabel>Price</FormLabel>}
+                              {index === 0 && <FormLabel className="hidden sm:inline-block">Price</FormLabel>}
                               <div className="relative">
                                   <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">৳</span>
                                   <FormControl>
@@ -357,29 +357,29 @@ export function CreateInvoiceForm({
 
         <div className="font-bold text-lg text-right">Total: ৳{totalAmount.toFixed(2)}</div>
 
-        <div className="flex justify-between items-center">
+        <div className="flex flex-col sm:flex-row justify-between items-center gap-2">
             <div>
               {!initialData && onPreview && (
-                <Button type="button" variant="outline" onClick={handlePreview}>
+                <Button type="button" variant="outline" onClick={handlePreview} className="w-full sm:w-auto">
                   <Eye className="mr-2 h-4 w-4" /> Preview Invoice
                 </Button>
               )}
             </div>
-            <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={onClose}>
+            <div className="flex flex-col sm:flex-row justify-end gap-2 w-full sm:w-auto">
+                <Button type="button" variant="ghost" onClick={onClose} className="w-full sm:w-auto">
                     Cancel
                 </Button>
                 {!initialData && onActionAndSave ? (
-                    <div className='flex gap-2'>
-                        <Button type="button" variant="secondary" onClick={() => handleAction('print')}>
+                    <div className='flex flex-col sm:flex-row gap-2 w-full sm:w-auto'>
+                        <Button type="button" variant="secondary" onClick={() => handleAction('print')} className="w-full sm:w-auto">
                             <Printer className="mr-2 h-4 w-4" /> Print & Save
                         </Button>
-                         <Button type="button" className="bg-green-500 hover:bg-green-600 text-white" onClick={() => handleAction('share')}>
+                         <Button type="button" className="bg-green-500 hover:bg-green-600 text-white w-full sm:w-auto" onClick={() => handleAction('share')}>
                             <Share2 className="mr-2 h-4 w-4" /> Share & Save
                         </Button>
                     </div>
                 ) : (
-                    <Button type="submit">{initialData ? 'Update Invoice' : 'Create Invoice'}</Button>
+                    <Button type="submit" className="w-full sm:w-auto">{initialData ? 'Update Invoice' : 'Create Invoice'}</Button>
                 )}
             </div>
         </div>
