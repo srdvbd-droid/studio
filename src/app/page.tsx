@@ -156,7 +156,7 @@ function DashboardComponent() {
 
 export default function Page() {
   const navItems = [
-    { value: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'bg-sky-500' },
+    { value: 'dashboard', label: 'Home', icon: LayoutDashboard, color: 'bg-sky-500' },
     { value: 'invoices', label: 'Invoices', icon: FileText, color: 'bg-emerald-500' },
     { value: 'repairs', label: 'Repairs', icon: Wrench, color: 'bg-orange-500' },
     { value: 'customers', label: 'Customers', icon: Users, color: 'bg-blue-500' },
