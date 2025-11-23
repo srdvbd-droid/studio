@@ -97,7 +97,7 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="text"
-                placeholder="01774777100 or m@example.com"
+                placeholder="Email or Phone"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
