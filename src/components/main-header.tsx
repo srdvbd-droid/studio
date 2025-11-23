@@ -5,6 +5,7 @@ import { useAuth, useUser } from "@/firebase";
 import { Button } from "./ui/button";
 import { signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
+import { UserNav } from "./user-nav";
 
 export function MainHeader() {
   const { user, isUserLoading } = useUser();
@@ -38,10 +39,8 @@ export function MainHeader() {
         <span>Maa Telecom</span>
       </Link>
       <div className="flex-1" />
-      { !isUserLoading && user && (
-        <Button variant="outline" onClick={handleLogout}>
-          Logout
-        </Button>
+       { !isUserLoading && user && (
+        <UserNav />
       )}
     </header>
   );

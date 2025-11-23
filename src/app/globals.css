@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: 'PT Sans', sans-serif;
 }
 
 @layer base {
@@ -75,6 +75,24 @@ body {
     --sidebar-accent-foreground: 210 40% 98%;
     --sidebar-border: 217.2 32.6% 17.5%;
     --sidebar-ring: 231 48% 48%;
+  }
+   .theme-ruby {
+    --primary: 350 85% 60%;
+    --primary-foreground: 355 20% 98%;
+    --ring: 350 85% 60%;
+    --chart-1: 350 76% 61%;
+  }
+  .theme-amber {
+    --primary: 45 95% 55%;
+    --primary-foreground: 50 20% 10%;
+    --ring: 45 95% 55%;
+    --chart-1: 45 76% 61%;
+  }
+  .theme-emerald {
+      --primary: 145 75% 45%;
+      --primary-foreground: 145 20% 98%;
+      --ring: 145 75% 45%;
+      --chart-1: 145 76% 61%;
   }
 }
 

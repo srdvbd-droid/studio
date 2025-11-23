@@ -60,3 +60,12 @@ export type Product = {
   salePrice: number;
   discount?: number;
 };
+
+export type UserProfile = {
+  id: string;
+  displayName?: string;
+  email: string;
+  phoneNumber?: string;
+  address?: string;
+  role: 'admin' | 'salesman';
+};

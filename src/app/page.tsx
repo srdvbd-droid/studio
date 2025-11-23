@@ -8,13 +8,14 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
-import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, List, CircleDollarSign, Package } from 'lucide-react';
+import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Package } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import InvoicesPage from './invoices/page';
 import RepairsPage from './repairs/page';
 import CustomersPage from './customers/page';
 import ReportsPage from './reports/page';
 import ProductsPage from './products/page';
+import SettingsPage from './settings/page';
 import {
   Tooltip,
   TooltipContent,
@@ -162,12 +163,13 @@ export default function Page() {
   const router = useRouter();
 
   const navItems = [
-    { value: 'dashboard', label: 'Home', icon: LayoutDashboard, color: 'bg-sky-500' },
+    { value: 'home', label: 'Home', icon: LayoutDashboard, color: 'bg-sky-500' },
     { value: 'invoices', label: 'Invoices', icon: FileText, color: 'bg-emerald-500' },
     { value: 'repairs', label: 'Repairs', icon: Wrench, color: 'bg-orange-500' },
     { value: 'customers', label: 'Customers', icon: Users, color: 'bg-blue-500' },
     { value: 'products', label: 'Products', icon: Package, color: 'bg-purple-500' },
     { value: 'reports', label: 'Reports', icon: BarChart3, color: 'bg-red-500' },
+    { value: 'settings', label: 'Settings', icon: Settings, color: 'bg-gray-500' },
   ];
   
   useEffect(() => {
@@ -181,7 +183,7 @@ export default function Page() {
   }
 
   return (
-    <Tabs defaultValue="dashboard" className="flex flex-col gap-6">
+    <Tabs defaultValue="home" className="flex flex-col gap-6">
       <div className="flex items-center justify-center">
         <TooltipProvider>
           <TabsList className="h-auto p-2 gap-2 flex-wrap bg-transparent border-none rounded-full">
@@ -201,7 +203,7 @@ export default function Page() {
           </TabsList>
         </TooltipProvider>
       </div>
-      <TabsContent value="dashboard">
+      <TabsContent value="home">
         <DashboardComponent />
       </TabsContent>
       <TabsContent value="invoices">
@@ -218,6 +220,9 @@ export default function Page() {
       </TabsContent>
       <TabsContent value="reports">
         <ReportsPage />
+      </TabsContent>
+      <TabsContent value="settings">
+        <SettingsPage />
       </TabsContent>
     </Tabs>
   );
