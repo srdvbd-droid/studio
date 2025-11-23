@@ -8,7 +8,7 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
-import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Package } from 'lucide-react';
+import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Package, Eye } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import InvoicesPage from './invoices/page';
 import RepairsPage from './repairs/page';
@@ -22,7 +22,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { Invoice, Repair, Customer } from '@/lib/types';
+import type { Invoice, Repair, Customer, UserProfile } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { statusStyles as invoiceStatusStyles } from './invoices/page';
@@ -39,7 +39,7 @@ function DashboardComponent() {
   const firestore = getFirestore(auth.app);
 
   const userDocRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
-  const { data: userProfile } = useDoc(userDocRef);
+  const { data: userProfile } = useDoc<UserProfile>(userDocRef);
   const isAdmin = userProfile?.role === 'admin';
   
   const invoicesQuery = useMemoFirebase(() => 
@@ -66,6 +66,11 @@ function DashboardComponent() {
     user && !isAdmin ? collection(firestore, `users/${user.uid}/customers`) : null
   , [user, firestore, isAdmin]);
   const { data: customers, isLoading: customersLoading } = useCollection<Customer>(customersQuery);
+
+  const allUsersCollectionRef = useMemoFirebase(() => 
+    user ? collection(firestore, `users`) : null
+  , [user, firestore]);
+  const { data: allUsers, isLoading: usersLoading } = useCollection<UserProfile>(allUsersCollectionRef);
   
 
   const totalRevenue = allInvoices
@@ -74,7 +79,7 @@ function DashboardComponent() {
 
   const pendingRepairs = allRepairs?.filter(r => r.repairStatus === 'In Progress' || r.repairStatus === 'Pending').length || 0;
 
-  const isLoading = invoicesLoading || allInvoicesLoading || repairsLoading || allRepairsLoading || customersLoading;
+  const isLoading = invoicesLoading || allInvoicesLoading || repairsLoading || allRepairsLoading || customersLoading || usersLoading;
 
   if (isLoading && !isAdmin) {
     return <Loader />;
@@ -99,7 +104,7 @@ function DashboardComponent() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
@@ -128,6 +133,26 @@ function DashboardComponent() {
           <CardContent>
             <div className="text-2xl font-bold">{customers?.length || 0}</div>
             <p className="text-xs text-muted-foreground">Total customers in database</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{allUsers?.length || 0}</div>
+            <p className="text-xs text-muted-foreground">All registered users</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Visitors</CardTitle>
+            <Eye className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">1,250</div>
+            <p className="text-xs text-muted-foreground">Total site visits (demo)</p>
           </CardContent>
         </Card>
       </div>
@@ -263,3 +288,5 @@ export default function Page() {
     </Tabs>
   );
 }
+
+    
