@@ -1,6 +1,25 @@
+
+'use client';
 import Link from "next/link";
+import { useAuth, useUser } from "@/firebase";
+import { Button } from "./ui/button";
+import { signOut } from "firebase/auth";
+import { useRouter } from "next/navigation";
 
 export function MainHeader() {
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      router.push('/login');
+    } catch (error) {
+      console.error("Error signing out:", error);
+    }
+  };
+
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background px-4 sm:px-6">
       <Link href="/" className="flex items-center gap-2 font-bold text-lg text-foreground hover:text-accent-foreground transition-colors">
@@ -19,6 +38,11 @@ export function MainHeader() {
         <span>Maa Telecom</span>
       </Link>
       <div className="flex-1" />
+      { !isUserLoading && user && (
+        <Button variant="outline" onClick={handleLogout}>
+          Logout
+        </Button>
+      )}
     </header>
   );
 }

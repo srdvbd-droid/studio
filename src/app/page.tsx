@@ -28,6 +28,9 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { statusStyles as invoiceStatusStyles } from './invoices/page';
 import { statusStyles as repairStatusStyles } from './repairs/page';
+import { useUser } from '@/firebase';
+import { useRouter } from 'next/navigation';
+import { Loader } from '@/components/loader';
 
 
 function DashboardComponent() {
@@ -155,6 +158,9 @@ function DashboardComponent() {
 
 
 export default function Page() {
+  const { user, isUserLoading } = useUser();
+  const router = useRouter();
+
   const navItems = [
     { value: 'dashboard', label: 'Home', icon: LayoutDashboard, color: 'bg-sky-500' },
     { value: 'invoices', label: 'Invoices', icon: FileText, color: 'bg-emerald-500' },
@@ -163,6 +169,16 @@ export default function Page() {
     { value: 'products', label: 'Products', icon: Package, color: 'bg-purple-500' },
     { value: 'reports', label: 'Reports', icon: BarChart3, color: 'bg-red-500' },
   ];
+  
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [user, isUserLoading, router]);
+
+  if (isUserLoading || !user) {
+    return <Loader />;
+  }
 
   return (
     <Tabs defaultValue="dashboard" className="flex flex-col gap-6">
