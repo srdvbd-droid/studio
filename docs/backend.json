@@ -1,5 +1,47 @@
 {
   "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User Profile",
+      "type": "object",
+      "description": "Represents a user's profile information.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user, matching the auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The user's phone number."
+        },
+        "address": {
+          "type": "string",
+          "description": "The user's address."
+        },
+        "role": {
+          "type": "string",
+          "description": "The user's role in the system.",
+          "enum": [
+            "admin",
+            "salesman"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "role"
+      ]
+    },
     "Customer": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Customer",
@@ -193,6 +235,22 @@
   "firestore": {
     "structure": [
       {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores public profile information for a user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user."
+            }
+          ]
+        }
+      },
+      {
         "path": "/users/{userId}/customers/{customerId}",
         "definition": {
           "entityName": "Customer",
@@ -285,6 +343,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to support the core features of the Maa Telecom application, including invoice generation, daily accounting, monthly reporting, customer data storage, and repair information management. It follows the principles of Authorization Independence, Structural Segregation, and Access Modeling to ensure security, scalability, and debuggability.\n\n**Authorization Independence:**  Ownership is maintained via hierarchical paths (e.g., `/users/{userId}/customers/{customerId}`).  For collaborative data or global roles, membership maps or dedicated collections are used, and data requiring authorization context from parent documents is denormalized into child documents.\n\n**Structural Segregation:**  Data with different access requirements are stored in separate collections. For instance, customer data and repair records are stored in collections specific to a user, enabling clear and concise security rules.\n\n**Access Modeling:** Path-based ownership is used for private user data (customers, repairs, invoices). Collaborative data and global roles are handled using membership maps and dedicated collections.\n\n**QAPs (Rules are not Filters):** The segregation of data into user-specific collections enables secure list operations.  For example, listing all customers for a given user is restricted to that user's collection.\n\nThis structure allows for simple and robust security rules, enabling easy debugging and maintenance while ensuring data integrity and security."
+    "reasoning": "The Firestore data structure is designed to support the core features of the Maa Telecom application, including invoice generation, daily accounting, monthly reporting, customer data storage, and repair information management. It follows the principles of Authorization Independence, Structural Segregation, and Access Modeling to ensure security, scalability, and debuggability.\n\n**Authorization Independence:**  Ownership is maintained via hierarchical paths (e.g., `/users/{userId}/customers/{customerId}`).  For collaborative data or global roles, membership maps or dedicated collections are used, and data requiring authorization context from parent documents is denormalized into child documents.\n\n**Structural Segregation:**  Data with different access requirements are stored in separate collections. For instance, customer data and repair records are stored in collections specific to a user, enabling clear and concise security rules. User profile data is stored in a top-level `/users` collection for easy access.\n\n**Access Modeling:** Path-based ownership is used for private user data (customers, repairs, invoices). Collaborative data and global roles are handled using membership maps and dedicated collections.\n\n**QAPs (Rules are not Filters):** The segregation of data into user-specific collections enables secure list operations.  For example, listing all customers for a given user is restricted to that user's collection.\n\nThis structure allows for simple and robust security rules, enabling easy debugging and maintenance while ensuring data integrity and security."
   }
 }

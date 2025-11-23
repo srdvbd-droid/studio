@@ -8,6 +8,8 @@
  * broader permissions over global collections.
  *
  * Data Structure:
+ * - /users/{userId}: Contains public-facing user profile information. Any authenticated
+ *   user can read it, but only the owner can write to it.
  * - /users/{userId}/...: All user-specific data (customers, repairs, invoices) is
  *   nested under a unique user ID. This path-based ownership is the primary
  *   security mechanism, ensuring data isolation.
@@ -20,14 +22,15 @@
  * Key Security Decisions:
  * - User Data Isolation: A user can only ever read or write documents within their
  *   own data tree (e.g., /users/their-own-id/...).
+ * - Public User Profiles: Basic user profile data is readable by any signed-in user
+ *   to allow for features like user search or display names, but is only writable
+ *   by the owner.
  * - Admin-Only Global Data: The 'transactions' collection is strictly limited to
  *   users designated as admins in the 'roles_admin' collection.
  * - Secure Role Management: The 'roles_admin' collection is read-only for other
  *   admins and completely locked down for writes. This prevents privilege
  *   escalation from the client-side; admin roles must be managed by a trusted
  *   backend process (e.g., a Cloud Function).
- * - No User Enumeration: Listing documents in the top-level `/users` collection is
- *   explicitly disallowed to protect user privacy.
  *
  * Denormalization for Authorization:
  * The rules use a document's existence in `/roles_admin` to grant administrative
@@ -88,24 +91,22 @@ service cloud.firestore {
     // --------------------------------------------------------------------
 
     /**
-     * @description Governs the user container path. This rule prevents user
-     *              enumeration by disallowing list operations and locks down
-     *              direct modifications to the user path itself.
+     * @description Governs the user profile document. A user can create and
+     *              update their own profile. Other signed-in users can read
+     *              profiles. List operations are allowed for signed-in users to
+     *              enable searching or browsing users.
      * @path        /users/{userId}
-     * @allow       A user (uid: 'user_abc') can check for the existence of their own
-     *              user document (if one were to be added). (get)
-     * @deny        An anonymous user attempts to list all user documents. (list)
-     * @deny        A user ('user_abc') tries to delete another user's container
-     *              ('user_xyz'). (delete)
-     * @principle   Prevents user enumeration and protects the integrity of the
-     *              user data hierarchy.
+     * @allow       A user (uid: 'user_abc') creates or updates their own profile
+     *              at '/users/user_abc'. (create, update)
+     * @allow       Any signed-in user can read the profile of 'user_abc'. (get)
+     * @allow       Any signed-in user can list all user profiles. (list)
+     * @deny        A user ('user_xyz') tries to update another user's profile
+     *              ('user_abc'). (update)
+     * @principle   Enables user profiles while maintaining owner-write security.
      */
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+      allow read: if isSignedIn();
+      allow write: if isOwner(userId);
     }
 
     /**
