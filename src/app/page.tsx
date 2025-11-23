@@ -27,40 +27,44 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { statusStyles as invoiceStatusStyles } from './invoices/page';
 import { statusStyles as repairStatusStyles } from './repairs/page';
-import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useAuth, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { Loader } from '@/components/loader';
-import { collection, getFirestore, query, orderBy, limit } from 'firebase/firestore';
+import { collection, getFirestore, query, orderBy, limit, doc } from 'firebase/firestore';
 
 
 function DashboardComponent() {
   const { user } = useUser();
   const auth = useAuth();
   const firestore = getFirestore(auth.app);
+
+  const userDocRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
+  const { data: userProfile } = useDoc(userDocRef);
+  const isAdmin = userProfile?.role === 'admin';
   
   const invoicesQuery = useMemoFirebase(() => 
-    user ? query(collection(firestore, `users/${user.uid}/invoices`), orderBy('invoiceDate', 'desc'), limit(5)) : null
-  , [user, firestore]);
+    user && !isAdmin ? query(collection(firestore, `users/${user.uid}/invoices`), orderBy('invoiceDate', 'desc'), limit(5)) : null
+  , [user, firestore, isAdmin]);
   const { data: recentInvoices, isLoading: invoicesLoading } = useCollection<Invoice>(invoicesQuery);
 
   const allInvoicesQuery = useMemoFirebase(() => 
-    user ? collection(firestore, `users/${user.uid}/invoices`) : null
-  , [user, firestore]);
+    user && !isAdmin ? collection(firestore, `users/${user.uid}/invoices`) : null
+  , [user, firestore, isAdmin]);
   const { data: allInvoices, isLoading: allInvoicesLoading } = useCollection<Invoice>(allInvoicesQuery);
 
   const repairsQuery = useMemoFirebase(() => 
-    user ? query(collection(firestore, `users/${user.uid}/repairs`), orderBy('dateReceived', 'desc'), limit(5)) : null
-  , [user, firestore]);
+    user && !isAdmin ? query(collection(firestore, `users/${user.uid}/repairs`), orderBy('dateReceived', 'desc'), limit(5)) : null
+  , [user, firestore, isAdmin]);
   const { data: recentRepairs, isLoading: repairsLoading } = useCollection<Repair>(repairsQuery);
 
   const allRepairsQuery = useMemoFirebase(() => 
-    user ? collection(firestore, `users/${user.uid}/repairs`) : null
-  , [user, firestore]);
+    user && !isAdmin ? collection(firestore, `users/${user.uid}/repairs`) : null
+  , [user, firestore, isAdmin]);
   const { data: allRepairs, isLoading: allRepairsLoading } = useCollection<Repair>(allRepairsQuery);
 
   const customersQuery = useMemoFirebase(() => 
-    user ? collection(firestore, `users/${user.uid}/customers`) : null
-  , [user, firestore]);
+    user && !isAdmin ? collection(firestore, `users/${user.uid}/customers`) : null
+  , [user, firestore, isAdmin]);
   const { data: customers, isLoading: customersLoading } = useCollection<Customer>(customersQuery);
   
 
@@ -72,8 +76,25 @@ function DashboardComponent() {
 
   const isLoading = invoicesLoading || allInvoicesLoading || repairsLoading || allRepairsLoading || customersLoading;
 
-  if (isLoading) {
+  if (isLoading && !isAdmin) {
     return <Loader />;
+  }
+  
+  if (isAdmin) {
+    // Return a simplified view or admin-specific dashboard
+    return (
+        <div className="flex flex-col gap-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Admin Dashboard</CardTitle>
+                    <CardDescription>Welcome, Admin. Use the navigation to manage the application.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <p>User management and other admin controls are available in the respective sections.</p>
+                </CardContent>
+            </Card>
+        </div>
+    );
   }
 
   return (

@@ -27,8 +27,8 @@ import {
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import type { Repair, RepairStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, getFirestore, deleteDoc, doc } from 'firebase/firestore';
+import { useUser, useAuth, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
+import { collection, getFirestore, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader } from '@/components/loader';
 
@@ -51,21 +51,14 @@ export default function RepairsPage() {
   
   const { data: repairs, isLoading } = useCollection<Repair>(repairsCollectionRef);
 
-  const deleteRepair = async (id: string) => {
+  const deleteRepair = (id: string) => {
     if (!user) return;
-    try {
-      await deleteDoc(doc(firestore, `users/${user.uid}/repairs`, id));
-      toast({
-        title: 'Repair Deleted',
-        description: 'The repair has been successfully deleted.',
-      });
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Error Deleting Repair',
-        description: error.message,
-      });
-    }
+    const repairDocRef = doc(firestore, `users/${user.uid}/repairs`, id);
+    deleteDocumentNonBlocking(repairDocRef);
+    toast({
+      title: 'Repair Deleted',
+      description: 'The repair has been successfully deleted.',
+    });
   };
 
   return (
@@ -104,7 +97,7 @@ export default function RepairsPage() {
               <TableBody>
                 {repairs.map((repair) => (
                   <TableRow key={repair.id}>
-                    <TableCell className="font-medium">{repair.id}</TableCell>
+                    <TableCell className="font-medium">{repair.id.substring(0, 7)}</TableCell>
                     <TableCell>{repair.customerName}</TableCell>
                     <TableCell>{repair.deviceModel}</TableCell>
                     <TableCell>{repair.issueDescription}</TableCell>

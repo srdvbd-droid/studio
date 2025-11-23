@@ -261,7 +261,7 @@ export default function ReportsPage() {
         ) : (
           <Card className="mt-4">
             <CardContent className="pt-6">
-              <p className="text-muted-foreground text-center">Select a date range to generate a report.</p>
+              <p className="text-muted-foreground text-center">Loading report data...</p>
             </CardContent>
           </Card>
         )}

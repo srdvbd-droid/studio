@@ -35,8 +35,8 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { CreateProductForm } from '@/components/create-product-form';
-import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, getFirestore, addDoc, deleteDoc, doc } from 'firebase/firestore';
+import { useUser, useAuth, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { collection, getFirestore, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader } from '@/components/loader';
 
@@ -54,38 +54,23 @@ export default function ProductsPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
 
   const handleAddProduct = async (newProductData: Omit<Product, 'id'>) => {
-    if (!user) return;
-    try {
-      await addDoc(collection(firestore, `users/${user.uid}/products`), newProductData);
-      toast({
-        title: 'Product Added',
-        description: `Product "${newProductData.name}" has been added.`,
-      });
-      setIsCreateDialogOpen(false);
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Error Adding Product',
-        description: error.message,
-      });
-    }
+    if (!productsCollectionRef) return;
+    addDocumentNonBlocking(productsCollectionRef, newProductData);
+    toast({
+      title: 'Product Added',
+      description: `Product "${newProductData.name}" has been added.`,
+    });
+    setIsCreateDialogOpen(false);
   };
 
   const deleteProduct = async (id: string) => {
     if (!user) return;
-    try {
-      await deleteDoc(doc(firestore, `users/${user.uid}/products`, id));
-      toast({
-        title: 'Product Deleted',
-        description: 'The product has been successfully deleted.',
-      });
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Error Deleting Product',
-        description: error.message,
-      });
-    }
+    const productDocRef = doc(firestore, `users/${user.uid}/products`, id);
+    deleteDocumentNonBlocking(productDocRef);
+    toast({
+      title: 'Product Deleted',
+      description: 'The product has been successfully deleted.',
+    });
   };
 
   return (

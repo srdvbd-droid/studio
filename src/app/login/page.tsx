@@ -19,6 +19,9 @@ import { Label } from '@/components/ui/label';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 
+const ADMIN_EMAIL = 'admin@maatelecom.com';
+const ADMIN_PASSWORD = 'Admin12345!';
+
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,14 +40,14 @@ export default function LoginPage() {
         // For a real app, use Firebase Auth with custom claims.
         // We simulate a login by using a dummy email for Firebase.
         try {
-            await signInWithEmailAndPassword(auth, 'admin@maatelecom.com', 'Admin12345!');
+            await signInWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
             router.push('/');
         } catch (error: any) {
             // If the admin user doesn't exist, create it.
             if (error.code === 'auth/user-not-found') {
                 try {
                     const { createUserWithEmailAndPassword } = await import('firebase/auth');
-                    await createUserWithEmailAndPassword(auth, 'admin@maatelecom.com', 'Admin12345!');
+                    await createUserWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
                     router.push('/');
                 } catch (creationError: any) {
                      toast({

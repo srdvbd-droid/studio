@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Download } from 'lucide-react';
 import { Customer } from '@/lib/types';
-import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useAuth, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, getFirestore, deleteDoc, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader } from '@/components/loader';
@@ -45,21 +45,14 @@ export default function CustomersPage() {
   
   const { data: customers, isLoading } = useCollection<Customer>(customersCollectionRef);
 
-  const deleteCustomer = async (id: string) => {
+  const deleteCustomer = (id: string) => {
     if (!user) return;
-    try {
-      await deleteDoc(doc(firestore, `users/${user.uid}/customers`, id));
-      toast({
-        title: 'Customer Deleted',
-        description: 'The customer has been successfully deleted.',
-      });
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Error Deleting Customer',
-        description: error.message,
-      });
-    }
+    const customerDocRef = doc(firestore, `users/${user.uid}/customers`, id);
+    deleteDocumentNonBlocking(customerDocRef);
+    toast({
+      title: 'Customer Deleted',
+      description: 'The customer has been successfully deleted.',
+    });
   };
 
   const downloadCSV = () => {

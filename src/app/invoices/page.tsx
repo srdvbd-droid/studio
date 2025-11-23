@@ -40,9 +40,10 @@ import {
 } from '@/components/ui/dialog';
 import { InvoicePreview } from '@/components/invoice-preview';
 import { Input } from '@/components/ui/input';
-import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useAuth, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, getFirestore, addDoc, updateDoc, doc, runTransaction } from 'firebase/firestore';
 import { Loader } from '@/components/loader';
+import { useToast } from '@/hooks/use-toast';
 
 export const statusStyles: Record<InvoiceStatus, string> = {
   Paid: 'bg-green-100 text-green-800 border-green-200',
@@ -54,6 +55,7 @@ export default function InvoicesPage() {
   const { user } = useUser();
   const auth = useAuth();
   const firestore = getFirestore(auth.app);
+  const { toast } = useToast();
   
   const invoicesCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/invoices`) : null, [user, firestore]);
   const { data: invoices, isLoading: invoicesLoading } = useCollection<Invoice>(invoicesCollectionRef);
@@ -85,7 +87,7 @@ export default function InvoicesPage() {
   }, [invoices, searchTerm]);
 
   const handleAddInvoice = async (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
-    if (!user) return null;
+    if (!user || !invoicesCollectionRef) return null;
     
     const invoiceNumber = `INV${(invoices?.length || 0 + 1).toString().padStart(3, '0')}`;
     const newInvoice: Omit<Invoice, 'id'> = {
@@ -93,8 +95,9 @@ export default function InvoicesPage() {
       invoiceNumber,
     };
     
-    const newInvoiceRef = await addDoc(collection(firestore, `users/${user.uid}/invoices`), newInvoice);
+    const newInvoiceRef = await addDocumentNonBlocking(invoicesCollectionRef, newInvoice);
     
+    // The rest of the logic that's not a direct write can stay awaited
     await runTransaction(firestore, async (transaction) => {
         const customerQuery = collection(firestore, `users/${user.uid}/customers`);
         const q = await transaction.get(customerQuery);
@@ -111,6 +114,7 @@ export default function InvoicesPage() {
         } else {
             const newCustomerRef = doc(collection(firestore, `users/${user.uid}/customers`));
             transaction.set(newCustomerRef, {
+                id: newCustomerRef.id,
                 firstName: newInvoice.customerName.split(' ')[0],
                 lastName: newInvoice.customerName.split(' ').slice(1).join(' '),
                 phoneNumber: newInvoice.customerPhone,
@@ -134,6 +138,7 @@ export default function InvoicesPage() {
             } else {
                 const newProductRef = doc(collection(firestore, `users/${user.uid}/products`));
                 transaction.set(newProductRef, {
+                    id: newProductRef.id,
                     name: item.description,
                     stock: -item.quantity,
                     purchasePrice: 0,
@@ -153,7 +158,13 @@ export default function InvoicesPage() {
   };
 
   const deleteInvoice = (id: string) => {
-    // This needs to be implemented with Firestore delete logic
+    if (!user) return;
+    const invoiceDocRef = doc(firestore, `users/${user.uid}/invoices`, id);
+    deleteDocumentNonBlocking(invoiceDocRef);
+    toast({
+      title: 'Invoice Deleted',
+      description: 'The invoice has been successfully deleted.',
+    });
   };
   
   const handleOpenEditDialog = (invoice: Invoice) => {
