@@ -22,88 +22,92 @@ type BarcodeScannerDialogProps = {
 
 export function BarcodeScannerDialog({ open, onOpenChange, onScan }: BarcodeScannerDialogProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const controlsRef = useRef<IScannerControls | null>(null);
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
   const { toast } = useToast();
-  const codeReader = new BrowserMultiFormatReader();
+  const codeReaderRef = useRef(new BrowserMultiFormatReader());
+  const controlsRef = useRef<IScannerControls | null>(null);
+
+  const resetScanner = () => {
+    if (controlsRef.current) {
+        controlsRef.current.stop();
+        controlsRef.current = null;
+    }
+    const codeReader = codeReaderRef.current;
+    if(codeReader) {
+        codeReader.reset();
+    }
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+  };
 
   useEffect(() => {
     if (open) {
       const initializeScanner = async () => {
         try {
-          const devices = await codeReader.listVideoInputDevices();
+          const devices = await codeReaderRef.current.listVideoInputDevices();
           setVideoDevices(devices);
           if (devices.length > 0) {
-            const firstDeviceId = devices[0].deviceId;
-            setSelectedDeviceId(firstDeviceId);
+            // Try to find a back camera
+            const backCamera = devices.find(device => device.label.toLowerCase().includes('back'));
+            if (backCamera) {
+              setSelectedDeviceId(backCamera.deviceId);
+            } else {
+              setSelectedDeviceId(devices[0].deviceId);
+            }
           } else {
              toast({ variant: 'destructive', title: 'ক্যামেরা পাওয়া যায়নি', description: 'কোনো ব্যবহারযোগ্য ক্যামেরা ডিভাইস খুঁজে পাওয়া যায়নি।' });
+             onOpenChange(false);
           }
         } catch (err) {
           console.error("Camera access error:", err);
-          toast({ variant: 'destructive', title: 'ক্যামেরা অ্যাক্সেস ত্রুটি', description: 'ক্যামেরা অ্যাক্সেস করা যায়নি। অনুগ্রহ করে অনুমতি পরীক্ষা করুন।' });
+          let message = 'ক্যামেরা অ্যাক্সেস করা যায়নি। অনুগ্রহ করে অনুমতি পরীক্ষা করুন।';
+          if (err instanceof Error) {
+            message = err.message;
+          }
+          toast({ variant: 'destructive', title: 'ক্যামেরা অ্যাক্সেস ত্রুটি', description: message });
           onOpenChange(false);
         }
       };
       initializeScanner();
     } else {
-      // Cleanup when dialog is closed
-      if (controlsRef.current) {
-        controlsRef.current.stop();
-        controlsRef.current = null;
-      }
-      codeReader.reset();
+      resetScanner();
     }
 
     return () => {
-        if (controlsRef.current) {
-          controlsRef.current.stop();
-          controlsRef.current = null;
-        }
-        codeReader.reset();
+        resetScanner();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
     if (open && selectedDeviceId && videoRef.current) {
-      startScan(selectedDeviceId);
+      resetScanner(); // Reset previous stream before starting a new one
+      const codeReader = codeReaderRef.current;
+      codeReader.decodeFromVideoDevice(selectedDeviceId, videoRef.current, (result, error, controls) => {
+        if (result) {
+            onScan(result.getText());
+        }
+        if (error && !(error instanceof NotFoundException)) {
+            console.error('বারকোড ডিকোড ত্রুটি:', error);
+            // Don't toast on every frame error, could be annoying
+        }
+        if (controls && !controlsRef.current) {
+            controlsRef.current = controls;
+        }
+      }).catch(err => {
+        console.error("ক্যামেরা দিয়ে ডিকোড করতে সমস্যা:", err);
+        toast({ variant: "destructive", title: "ক্যামেরা ত্রুটি", description: "ক্যামেরা চালু করা যায়নি বা অন্য কোনো সমস্যা হয়েছে।" });
+        onOpenChange(false);
+      });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, selectedDeviceId]);
 
-  const startScan = async (deviceId: string) => {
-    if (!videoRef.current) return;
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId } } });
-        videoRef.current.srcObject = stream;
-        controlsRef.current = await codeReader.decodeFromStream(stream, videoRef.current, (result, error, controls) => {
-            if (result) {
-                controls.stop();
-                onScan(result.getText());
-            }
-            if (error && !(error instanceof NotFoundException)) {
-                console.error('বারকোড ডিকোড ত্রুটি:', error);
-                toast({ variant: "destructive", title: "স্ক্যান ত্রুটি", description: "বারকোড ডিকোড করা যায়নি।" });
-                controls.stop();
-                onOpenChange(false);
-            }
-        });
-
-    } catch (err) {
-        console.error("ক্যামেরা শুরু করতে সমস্যা:", err);
-        toast({ variant: "destructive", title: "ক্যামেরা ত্রুটি", description: "ক্যামেরা চালু করা যায়নি।" });
-        onOpenChange(false);
-    }
-  };
-
-
   const handleStop = () => {
-    if (controlsRef.current) {
-      controlsRef.current.stop();
-      controlsRef.current = null;
-    }
     onOpenChange(false);
   };
 
@@ -131,7 +135,12 @@ export function BarcodeScannerDialog({ open, onOpenChange, onScan }: BarcodeScan
               </SelectContent>
             </Select>
           )}
-          <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" playsInline autoPlay muted />
+          <div className="relative w-full aspect-video rounded-md bg-muted overflow-hidden">
+             <video ref={videoRef} className="w-full h-full object-cover" playsInline autoPlay muted />
+             <div className="absolute inset-0 border-[3px] border-red-500/70 rounded-md" style={{
+                 clipPath: 'polygon(0% 0%, 0% 25%, 5% 25%, 5% 5%, 25% 5%, 25% 0%, 75% 0%, 75% 5%, 95% 5%, 95% 25%, 100% 25%, 100% 75%, 95% 75%, 95% 95%, 75% 95%, 75% 100%, 25% 100%, 25% 95%, 5% 95%, 5% 75%, 0% 75%)'
+             }}></div>
+          </div>
           <Button onClick={handleStop} variant="outline">
             বাতিল
           </Button>
