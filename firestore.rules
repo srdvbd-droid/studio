@@ -1,0 +1,206 @@
+/**
+ * This ruleset enforces a security model for the Maa Telecom application.
+ *
+ * Core Philosophy:
+ * The security model is a hybrid, combining strict user-ownership for business
+ * data with role-based access control for administrative functions. Regular users
+ * (salesmen) can only access data they create, while designated admins have
+ * broader permissions over global collections.
+ *
+ * Data Structure:
+ * - /users/{userId}/...: All user-specific data (customers, repairs, invoices) is
+ *   nested under a unique user ID. This path-based ownership is the primary
+ *   security mechanism, ensuring data isolation.
+ * - /transactions/{transactionId}: A top-level collection for global accounting
+ *   data, accessible only by administrators.
+ * - /roles_admin/{userId}: A top-level collection that acts as an access control
+ *   list. The existence of a document with a user's UID as its ID grants that
+ *   user administrative privileges.
+ *
+ * Key Security Decisions:
+ * - User Data Isolation: A user can only ever read or write documents within their
+ *   own data tree (e.g., /users/their-own-id/...).
+ * - Admin-Only Global Data: The 'transactions' collection is strictly limited to
+ *   users designated as admins in the 'roles_admin' collection.
+ * - Secure Role Management: The 'roles_admin' collection is read-only for other
+ *   admins and completely locked down for writes. This prevents privilege
+ *   escalation from the client-side; admin roles must be managed by a trusted
+ *   backend process (e.g., a Cloud Function).
+ * - No User Enumeration: Listing documents in the top-level `/users` collection is
+ *   explicitly disallowed to protect user privacy.
+ *
+ * Denormalization for Authorization:
+ * The rules use a document's existence in `/roles_admin` to grant administrative
+ * privileges. This requires a `get()` call but is a standard, performant pattern
+ * for checking roles that avoids complex queries. User-specific data relies on
+ * path-based ownership, which is the most efficient method as it requires no
+ * extra reads.
+ *
+ * Structural Segregation:
+ * Private user data (customers, repairs) is segregated into user-specific
+ * subcollections, while global administrative data (transactions) is in a
+ * separate top-level collection. This separation simplifies rule logic and
+ * improves security.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --------------------------------------------------------------------
+    // Helper Functions
+    // --------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user's ID matches the provided userId.
+     * This is the foundation of the user-ownership model.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Checks if the requesting user has an admin role.
+     * An admin is defined by the existence of a document in the /roles_admin
+     * collection with their UID as the document ID.
+     */
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+
+    /**
+     * Checks if the document being operated on already exists.
+     * CRITICAL: This must be used for all update and delete operations to
+     * prevent acting on non-existent data.
+     */
+    function isExistingDoc() {
+      return resource != null;
+    }
+
+    // --------------------------------------------------------------------
+    // User Data Rules
+    // --------------------------------------------------------------------
+
+    /**
+     * @description Governs the user container path. This rule prevents user
+     *              enumeration by disallowing list operations and locks down
+     *              direct modifications to the user path itself.
+     * @path        /users/{userId}
+     * @allow       A user (uid: 'user_abc') can check for the existence of their own
+     *              user document (if one were to be added). (get)
+     * @deny        An anonymous user attempts to list all user documents. (list)
+     * @deny        A user ('user_abc') tries to delete another user's container
+     *              ('user_xyz'). (delete)
+     * @principle   Prevents user enumeration and protects the integrity of the
+     *              user data hierarchy.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Secures customer documents. All operations (read, write, delete)
+     *              are restricted to the user who owns the data, as defined by
+     *              the {userId} in the path.
+     * @path        /users/{userId}/customers/{customerId}
+     * @allow       A user (uid: 'user_abc') creates a new customer document under
+     *              their own path '/users/user_abc/customers/cust_123'. (create)
+     * @deny        A different user (uid: 'user_xyz') attempts to read a customer
+     *              from '/users/user_abc/customers/cust_123'. (get)
+     * @principle   Enforces strict data ownership and isolation for all user-
+     *              generated content.
+     */
+    match /users/{userId}/customers/{customerId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) && isExistingDoc();
+      allow delete: if isOwner(userId) && isExistingDoc();
+    }
+
+    /**
+     * @description Secures repair records. Access is restricted to the owning user.
+     * @path        /users/{userId}/repairs/{repairId}
+     * @allow       A user (uid: 'user_abc') updates an existing repair record under
+     *              their own path '/users/user_abc/repairs/repair_123'. (update)
+     * @deny        An anonymous user tries to list all repair records for a user. (list)
+     * @principle   Enforces strict data ownership and isolation.
+     */
+    match /users/{userId}/repairs/{repairId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) && isExistingDoc();
+      allow delete: if isOwner(userId) && isExistingDoc();
+    }
+
+    /**
+     * @description Secures invoice records. Access is restricted to the owning user.
+     * @path        /users/{userId}/invoices/{invoiceId}
+     * @allow       A user (uid: 'user_abc') deletes an invoice under their own path
+     *              '/users/user_abc/invoices/invoice_123'. (delete)
+     * @deny        A user (uid: 'user_xyz') tries to create an invoice under another
+     *              user's path '/users/user_abc/invoices/invoice_456'. (create)
+     * @principle   Enforces strict data ownership and isolation.
+     */
+    match /users/{userId}/invoices/{invoiceId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) && isExistingDoc();
+      allow delete: if isOwner(userId) && isExistingDoc();
+    }
+
+
+    // --------------------------------------------------------------------
+    // Administrative Rules
+    // --------------------------------------------------------------------
+
+    /**
+     * @description Secures global transaction records for accounting. This data
+     *              is sensitive and can only be accessed or modified by users
+     *              with an administrative role.
+     * @path        /transactions/{transactionId}
+     * @allow       An admin user creates a new transaction record. (create)
+     * @deny        A regular, non-admin user attempts to read a transaction. (get)
+     * @principle   Role-Based Access Control (RBAC) for sensitive global data.
+     */
+    match /transactions/{transactionId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && isExistingDoc();
+      allow delete: if isAdmin() && isExistingDoc();
+    }
+
+    /**
+     * @description Manages admin role definitions. This collection is read-only for
+     *              admins to see who other admins are, but cannot be modified
+     *              from any client to prevent privilege escalation.
+     * @path        /roles_admin/{userId}
+     * @allow       An admin user lists all documents to see other admins. (list)
+     * @deny        An admin user tries to make another user an admin by creating a
+     *              new document. (create)
+     * @deny        A regular user tries to read the list of admins. (get, list)
+     * @principle   Prevents client-side privilege escalation. Role management
+     *              should only be performed by a trusted server environment.
+     */
+    match /roles_admin/{userId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

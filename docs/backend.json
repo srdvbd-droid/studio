@@ -1,0 +1,290 @@
+{
+  "entities": {
+    "Customer": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Customer",
+      "type": "object",
+      "description": "Represents a customer with their contact information and repair history.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the customer."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The first name of the customer."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The last name of the customer."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The customer's phone number."
+        },
+        "email": {
+          "type": "string",
+          "description": "The customer's email address.",
+          "format": "email"
+        },
+        "address": {
+          "type": "string",
+          "description": "The customer's address."
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "phoneNumber"
+      ]
+    },
+    "Repair": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Repair",
+      "type": "object",
+      "description": "Represents a repair record for a mobile device.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the repair record."
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Reference to Customer. (Relationship: Customer 1:N Repair)"
+        },
+        "deviceModel": {
+          "type": "string",
+          "description": "The model of the device being repaired."
+        },
+        "issueDescription": {
+          "type": "string",
+          "description": "Description of the issue with the device."
+        },
+        "repairNotes": {
+          "type": "string",
+          "description": "Notes on the repair process."
+        },
+        "partsUsed": {
+          "type": "string",
+          "description": "List of parts used for the repair."
+        },
+        "repairStatus": {
+          "type": "string",
+          "description": "The current status of the repair."
+        },
+        "repairCost": {
+          "type": "number",
+          "description": "The cost of the repair."
+        },
+        "dateReceived": {
+          "type": "string",
+          "description": "Date the device was received for repair.",
+          "format": "date-time"
+        },
+        "dateCompleted": {
+          "type": "string",
+          "description": "Date the repair was completed.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "customerId",
+        "deviceModel",
+        "issueDescription",
+        "repairStatus"
+      ]
+    },
+    "Invoice": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Invoice",
+      "type": "object",
+      "description": "Represents an invoice for repair services or sales.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the invoice."
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Reference to Customer. (Relationship: Customer 1:N Invoice)"
+        },
+        "repairId": {
+          "type": "string",
+          "description": "Reference to Repair. (Relationship: Repair 1:1 Invoice)"
+        },
+        "invoiceDate": {
+          "type": "string",
+          "description": "The date the invoice was issued.",
+          "format": "date-time"
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "The date the invoice is due.",
+          "format": "date-time"
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "The total amount due on the invoice."
+        },
+        "status": {
+          "type": "string",
+          "description": "The status of the invoice (e.g., paid, unpaid)."
+        },
+        "items": {
+          "type": "array",
+          "description": "A list of items included in the invoice.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "customerId",
+        "invoiceDate",
+        "totalAmount",
+        "status"
+      ]
+    },
+    "Transaction": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Transaction",
+      "type": "object",
+      "description": "Represents a daily transaction for accounting purposes.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the transaction."
+        },
+        "transactionDate": {
+          "type": "string",
+          "description": "The date of the transaction.",
+          "format": "date-time"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the transaction."
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of transaction (e.g., income, expense)."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount of the transaction."
+        }
+      },
+      "required": [
+        "id",
+        "transactionDate",
+        "type",
+        "amount"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}/customers/{customerId}",
+        "definition": {
+          "entityName": "Customer",
+          "schema": {
+            "$ref": "#/backend/entities/Customer"
+          },
+          "description": "Stores customer information specific to a user. Path-based ownership for security.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The ID of the user who owns the customer data."
+            },
+            {
+              "name": "customerId",
+              "description": "The unique ID of the customer."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/repairs/{repairId}",
+        "definition": {
+          "entityName": "Repair",
+          "schema": {
+            "$ref": "#/backend/entities/Repair"
+          },
+          "description": "Stores repair records specific to a user. Path-based ownership for security. Includes customerId to establish relationship to customer data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The ID of the user who owns the repair record."
+            },
+            {
+              "name": "repairId",
+              "description": "The unique ID of the repair record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/invoices/{invoiceId}",
+        "definition": {
+          "entityName": "Invoice",
+          "schema": {
+            "$ref": "#/backend/entities/Invoice"
+          },
+          "description": "Stores invoices specific to a user. Path-based ownership for security. Includes customerId and repairId to establish relationships.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The ID of the user who owns the invoice."
+            },
+            {
+              "name": "invoiceId",
+              "description": "The unique ID of the invoice."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/transactions/{transactionId}",
+        "definition": {
+          "entityName": "Transaction",
+          "schema": {
+            "$ref": "#/backend/entities/Transaction"
+          },
+          "description": "Stores daily transaction records. No user-specific ownership.  Admin only access is assumed for this collection.",
+          "params": [
+            {
+              "name": "transactionId",
+              "description": "The unique ID of the transaction."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "role",
+          "schema": {
+            "$ref": "#/backend/entities/Transaction"
+          },
+          "description": "Document existence indicates admin role. Used for authorization.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user who is an admin."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support the core features of the Maa Telecom application, including invoice generation, daily accounting, monthly reporting, customer data storage, and repair information management. It follows the principles of Authorization Independence, Structural Segregation, and Access Modeling to ensure security, scalability, and debuggability.\n\n**Authorization Independence:**  Ownership is maintained via hierarchical paths (e.g., `/users/{userId}/customers/{customerId}`).  For collaborative data or global roles, membership maps or dedicated collections are used, and data requiring authorization context from parent documents is denormalized into child documents.\n\n**Structural Segregation:**  Data with different access requirements are stored in separate collections. For instance, customer data and repair records are stored in collections specific to a user, enabling clear and concise security rules.\n\n**Access Modeling:** Path-based ownership is used for private user data (customers, repairs, invoices). Collaborative data and global roles are handled using membership maps and dedicated collections.\n\n**QAPs (Rules are not Filters):** The segregation of data into user-specific collections enables secure list operations.  For example, listing all customers for a given user is restricted to that user's collection.\n\nThis structure allows for simple and robust security rules, enabling easy debugging and maintenance while ensuring data integrity and security."
+  }
+}
