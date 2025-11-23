@@ -7,6 +7,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -25,11 +26,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Download, Search } from 'lucide-react';
 import { invoices as initialInvoices, customers as initialCustomers, products as initialProducts } from '@/lib/data';
 import type { Invoice, InvoiceStatus, Customer, Product } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { CreateInvoiceForm } from '@/components/create-invoice-form';
 import {
   Dialog,
@@ -39,6 +40,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { InvoicePreview } from '@/components/invoice-preview';
+import { Input } from '@/components/ui/input';
 
 export const statusStyles: Record<InvoiceStatus, string> = {
   Paid: 'bg-green-100 text-green-800 border-green-200',
@@ -55,6 +57,7 @@ export default function InvoicesPage() {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
   const invoicePreviewRef = useRef<{ handlePrint: () => void, handleShare: () => void }>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     const storedInvoices = localStorage.getItem('invoices');
@@ -78,6 +81,17 @@ export default function InvoicesPage() {
       setProducts(initialProducts);
     }
   }, []);
+
+  const filteredInvoices = useMemo(() => {
+    if (!searchTerm) return invoices;
+    const lowercasedTerm = searchTerm.toLowerCase();
+    return invoices.filter(invoice => 
+        invoice.customerName.toLowerCase().includes(lowercasedTerm) ||
+        invoice.customerPhone.includes(lowercasedTerm) ||
+        invoice.invoiceNumber.toLowerCase().includes(lowercasedTerm) ||
+        invoice.date.includes(lowercasedTerm)
+    );
+  }, [invoices, searchTerm]);
 
   useEffect(() => {
     if (invoices.length > 0 || localStorage.getItem('invoices')) {
@@ -220,6 +234,24 @@ export default function InvoicesPage() {
       }, 200);
   };
 
+  const downloadCSV = () => {
+    const headers = ['Invoice #', 'Customer', 'Mobile Number', 'Status', 'Date', 'Delivery Date', 'Amount'];
+    const csvRows = [
+      headers.join(','),
+      ...filteredInvoices.map(i => [i.invoiceNumber, i.customerName, i.customerPhone, i.status, `"${i.date}"`, i.deliveryDate, i.amount.toFixed(2)].join(','))
+    ];
+    const csvContent = csvRows.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', 'invoices.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Invoices">
@@ -249,8 +281,21 @@ export default function InvoicesPage() {
       </PageHeader>
       <Card>
         <CardHeader>
-          <CardTitle>Invoice Management</CardTitle>
-          <CardDescription>View, create, and manage all your invoices.</CardDescription>
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div>
+                <CardTitle>Invoice Management</CardTitle>
+                <CardDescription>View, create, and manage all your invoices.</CardDescription>
+              </div>
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                    placeholder="Search by name, phone, date..." 
+                    className="pl-9"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+          </div>
         </CardHeader>
         <CardContent>
           <Table>
@@ -269,7 +314,7 @@ export default function InvoicesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {invoices.map((invoice) => (
+              {filteredInvoices.map((invoice) => (
                 <TableRow key={invoice.id}>
                   <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
                   <TableCell>{invoice.customerName}</TableCell>
@@ -313,6 +358,12 @@ export default function InvoicesPage() {
             </TableBody>
           </Table>
         </CardContent>
+         <CardFooter className="justify-end">
+          <Button onClick={downloadCSV}>
+            <Download className="mr-2 h-4 w-4" />
+            Download as CSV
+          </Button>
+        </CardFooter>
       </Card>
       
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
