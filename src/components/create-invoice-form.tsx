@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { CalendarIcon, Trash2 } from 'lucide-react';
+import { CalendarIcon, Trash2, Eye, Printer, Share2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Invoice, Product } from '@/lib/types';
 import { useState, useEffect } from 'react';
@@ -48,14 +48,25 @@ const formSchema = z.object({
 
 type CreateInvoiceFormValues = z.infer<typeof formSchema>;
 
+type OmitInvoice = Omit<Invoice, 'id' | 'invoiceNumber'>;
+
 type CreateInvoiceFormProps = {
-  onSuccess: (invoice: Omit<Invoice, 'id' | 'invoiceNumber'>) => void;
+  onSuccess: (invoice: OmitInvoice) => void;
   onClose: () => void;
   initialData?: Invoice | null;
   products: Product[];
+  onPreview?: (invoiceData: OmitInvoice) => void;
+  onActionAndSave?: (invoiceData: OmitInvoice, action: 'print' | 'share') => void;
 };
 
-export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }: CreateInvoiceFormProps) {
+export function CreateInvoiceForm({ 
+    onSuccess, 
+    onClose, 
+    initialData, 
+    products, 
+    onPreview,
+    onActionAndSave 
+}: CreateInvoiceFormProps) {
   const { toast } = useToast();
   const [productSuggestions, setProductSuggestions] = useState<Product[][]>([]);
 
@@ -124,23 +135,43 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }:
     const items = form.getValues('items');
     form.setValue('items', items.filter((_, i) => i !== index));
   };
-
-  const onSubmit = (values: CreateInvoiceFormValues) => {
+  
+  const getInvoiceData = (values: CreateInvoiceFormValues): OmitInvoice => {
     const amount = calculateTotal();
-    const newInvoice: Omit<Invoice, 'id' | 'invoiceNumber'> = {
+    return {
       ...values,
       date: initialData?.date || new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short'}),
       deliveryDate: format(values.deliveryDate, 'PPP'),
       amount,
     };
+  };
 
+  const onSubmit = (values: CreateInvoiceFormValues) => {
+    const newInvoice = getInvoiceData(values);
     onSuccess(newInvoice);
     toast({
       title: initialData ? 'Invoice Updated' : 'Invoice Created',
       description: `Invoice for ${values.customerName} has been ${initialData ? 'updated' : 'created'} successfully.`,
     });
-    onClose();
   };
+  
+  const handlePreview = async () => {
+    const isValid = await form.trigger();
+    if(isValid && onPreview) {
+        onPreview(getInvoiceData(form.getValues()));
+    } else {
+        toast({ variant: 'destructive', title: 'Invalid Form', description: 'Please fill all required fields before previewing.' });
+    }
+  }
+
+  const handleAction = async (action: 'print' | 'share') => {
+      const isValid = await form.trigger();
+      if(isValid && onActionAndSave) {
+          onActionAndSave(getInvoiceData(form.getValues()), action);
+      } else {
+        toast({ variant: 'destructive', title: 'Invalid Form', description: 'Please fill all required fields.' });
+      }
+  }
 
   return (
     <Form {...form}>
@@ -180,7 +211,7 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }:
               <FormItem>
                 <FormLabel>Address</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="Enter customer address" {...field} className="min-h-[60px] h-15" />
+                    <Textarea placeholder="Enter customer address" {...field} className="min-h-[40px] h-10" />
                   </FormControl>
                 <FormMessage />
               </FormItem>
@@ -257,36 +288,35 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }:
           <div className="space-y-3">
             {form.watch('items').map((item, index) => (
               <div key={index} className="relative p-3 border rounded-lg space-y-2">
-                  <FormField
-                      control={form.control}
-                      name={`items.${index}.description`}
-                      render={({ field }) => (
-                          <FormItem>
-                              <FormLabel>Description</FormLabel>
-                              <FormControl>
-                                  <Textarea placeholder="Item description" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10"/>
-                              </FormControl>
-                              {productSuggestions[index] && productSuggestions[index].length > 0 && (
-                                <div className="absolute z-10 w-full bg-background border border-muted rounded-md shadow-lg mt-1">
-                                    {productSuggestions[index].map(p => (
-                                        <div key={p.id} onClick={() => handleSuggestionClick(p, index)} className="p-2 cursor-pointer hover:bg-accent">
-                                            {p.name}
-                                        </div>
-                                    ))}
-                                </div>
-                              )}
-                              <FormMessage />
-                          </FormItem>
-                      )}
-                  />
-                  
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-[2fr_1fr_1fr] gap-4 items-start">
+                    <FormField
+                        control={form.control}
+                        name={`items.${index}.description`}
+                        render={({ field }) => (
+                            <FormItem>
+                                {index === 0 && <FormLabel>Description</FormLabel>}
+                                <FormControl>
+                                    <Textarea placeholder="Item description" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10"/>
+                                </FormControl>
+                                {productSuggestions[index] && productSuggestions[index].length > 0 && (
+                                  <div className="absolute z-10 w-full bg-background border border-muted rounded-md shadow-lg mt-1">
+                                      {productSuggestions[index].map(p => (
+                                          <div key={p.id} onClick={() => handleSuggestionClick(p, index)} className="p-2 cursor-pointer hover:bg-accent">
+                                              {p.name}
+                                          </div>
+                                      ))}
+                                  </div>
+                                )}
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
                     <FormField
                         control={form.control}
                         name={`items.${index}.quantity`}
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Quantity</FormLabel>
+                                {index === 0 && <FormLabel>Quantity</FormLabel>}
                                 <FormControl>
                                     <Input type="number" placeholder="Pcs" {...field} onBlur={handleItemChange} />
                                 </FormControl>
@@ -299,7 +329,7 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }:
                         name={`items.${index}.price`}
                         render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Price</FormLabel>
+                              {index === 0 && <FormLabel>Price</FormLabel>}
                               <div className="relative">
                                   <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">৳</span>
                                   <FormControl>
@@ -313,7 +343,7 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }:
                   </div>
                   {form.getValues('items').length > 1 && (
                       <Button type="button" variant="destructive" size="sm" onClick={() => removeItem(index)} className="absolute top-2 right-2">
-                          <Trash2 className="h-4 w-4 mr-1" /> Remove
+                          <Trash2 className="h-3 w-3" />
                       </Button>
                   )}
               </div>
@@ -327,19 +357,33 @@ export function CreateInvoiceForm({ onSuccess, onClose, initialData, products }:
 
         <div className="font-bold text-lg text-right">Total: ৳{totalAmount.toFixed(2)}</div>
 
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit">{initialData ? 'Update Invoice' : 'Create Invoice'}</Button>
+        <div className="flex justify-between items-center">
+            <div>
+              {!initialData && onPreview && (
+                <Button type="button" variant="outline" onClick={handlePreview}>
+                  <Eye className="mr-2 h-4 w-4" /> Preview Invoice
+                </Button>
+              )}
+            </div>
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onClose}>
+                    Cancel
+                </Button>
+                {!initialData && onActionAndSave ? (
+                    <div className='flex gap-2'>
+                        <Button type="button" variant="secondary" onClick={() => handleAction('print')}>
+                            <Printer className="mr-2 h-4 w-4" /> Print & Save
+                        </Button>
+                         <Button type="button" className="bg-green-500 hover:bg-green-600 text-white" onClick={() => handleAction('share')}>
+                            <Share2 className="mr-2 h-4 w-4" /> Share & Save
+                        </Button>
+                    </div>
+                ) : (
+                    <Button type="submit">{initialData ? 'Update Invoice' : 'Create Invoice'}</Button>
+                )}
+            </div>
         </div>
       </form>
     </Form>
   );
 }
-
-    
-
-    
-
-    

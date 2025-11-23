@@ -42,7 +42,7 @@ import { InvoicePreview } from '@/components/invoice-preview';
 
 export const statusStyles: Record<InvoiceStatus, string> = {
   Paid: 'bg-green-100 text-green-800 border-green-200',
-  Due: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+  Due: 'bg-orange-100 text-orange-800 border-orange-200',
   Overdue: 'bg-red-100 text-red-800 border-red-200',
 };
 
@@ -54,7 +54,7 @@ export default function InvoicesPage() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
-  const invoicePreviewRef = useRef<{ handlePrint: () => void }>(null);
+  const invoicePreviewRef = useRef<{ handlePrint: () => void, handleShare: () => void }>(null);
 
   useEffect(() => {
     const storedInvoices = localStorage.getItem('invoices');
@@ -153,7 +153,7 @@ export default function InvoicesPage() {
     });
     setProducts(tempProducts);
     
-    setSelectedInvoice(newInvoice);
+    return newInvoice;
   };
   
   const handleUpdateInvoice = (updatedInvoiceData: Invoice) => {
@@ -179,6 +179,34 @@ export default function InvoicesPage() {
         invoicePreviewRef.current?.handlePrint();
     }, 100);
   };
+  
+  const handlePreview = (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
+    const tempInvoice: Invoice = {
+      id: 'temp-id',
+      invoiceNumber: 'PREVIEW',
+      ...invoiceData
+    };
+    setSelectedInvoice(tempInvoice);
+  };
+
+  const handleActionAndSave = (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>, action: 'print' | 'share') => {
+      const existingInvoice = invoices.find(inv => inv.customerPhone === invoiceData.customerPhone && inv.date === invoiceData.date);
+      if(existingInvoice) {
+        setSelectedInvoice(existingInvoice);
+      } else {
+        const newInvoice = handleAddInvoice(invoiceData);
+        setSelectedInvoice(newInvoice);
+      }
+      
+      setTimeout(() => {
+          if (action === 'print' && invoicePreviewRef.current) {
+              invoicePreviewRef.current.handlePrint();
+          } else if (action === 'share' && invoicePreviewRef.current) {
+              invoicePreviewRef.current.handleShare();
+          }
+          setIsCreateDialogOpen(false);
+      }, 200);
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -195,9 +223,14 @@ export default function InvoicesPage() {
               <DialogTitle>Create New Invoice</DialogTitle>
             </DialogHeader>
             <CreateInvoiceForm
-              onSuccess={handleAddInvoice}
+              onSuccess={(data) => {
+                handleAddInvoice(data);
+                setIsCreateDialogOpen(false);
+              }}
               onClose={() => setIsCreateDialogOpen(false)}
               products={products}
+              onPreview={handlePreview}
+              onActionAndSave={handleActionAndSave}
             />
           </DialogContent>
         </Dialog>
@@ -286,13 +319,14 @@ export default function InvoicesPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!selectedInvoice} onOpenChange={(open) => !open && setSelectedInvoice(null)}>
+      <Dialog open={!!selectedInvoice} onOpenChange={(open) => { if (!open) setSelectedInvoice(null)}}>
         <DialogContent className="sm:max-w-3xl">
           {selectedInvoice && (
             <InvoicePreview
               ref={invoicePreviewRef}
               invoice={selectedInvoice}
               onClose={() => setSelectedInvoice(null)}
+              showActions={selectedInvoice.id !== 'temp-id'}
             />
           )}
         </DialogContent>
