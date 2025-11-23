@@ -217,21 +217,24 @@ export default function InvoicesPage() {
 
   const handleActionAndSave = (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>, action: 'print' | 'share') => {
       const existingInvoice = invoices.find(inv => inv.customerPhone === invoiceData.customerPhone && inv.date === invoiceData.date);
+      let targetInvoice: Invoice;
       if(existingInvoice) {
-        setSelectedInvoice(existingInvoice);
+        targetInvoice = existingInvoice;
       } else {
-        const newInvoice = handleAddInvoice(invoiceData);
-        setSelectedInvoice(newInvoice);
+        targetInvoice = handleAddInvoice(invoiceData);
       }
+      setSelectedInvoice(targetInvoice);
+      setIsCreateDialogOpen(false); // Close the creation dialog
       
+      // We need a timeout to allow the InvoicePreview component to render with the new invoice data
+      // before we try to call the print or share function.
       setTimeout(() => {
           if (action === 'print' && invoicePreviewRef.current) {
               invoicePreviewRef.current.handlePrint();
           } else if (action === 'share' && invoicePreviewRef.current) {
               invoicePreviewRef.current.handleShare();
           }
-          setIsCreateDialogOpen(false);
-      }, 200);
+      }, 500); // Increased timeout to ensure component is rendered
   };
 
   const downloadCSV = () => {
@@ -401,4 +404,5 @@ export default function InvoicesPage() {
     
 
     
+
 
