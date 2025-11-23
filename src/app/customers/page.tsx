@@ -26,39 +26,48 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Download } from 'lucide-react';
-import { customers as initialCustomers } from '@/lib/data';
 import { Customer } from '@/lib/types';
-import { useEffect, useState } from 'react';
+import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, getFirestore, deleteDoc, doc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { Loader } from '@/components/loader';
+import Link from 'next/link';
 
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const { user } = useUser();
+  const auth = useAuth();
+  const firestore = getFirestore(auth.app);
+  const { toast } = useToast();
 
-  useEffect(() => {
-    const storedCustomers = localStorage.getItem('customers');
-    if (storedCustomers) {
-      setCustomers(JSON.parse(storedCustomers));
-    } else {
-      setCustomers(initialCustomers);
+  const customersCollectionRef = useMemoFirebase(() => 
+    user ? collection(firestore, `users/${user.uid}/customers`) : null
+  , [user, firestore]);
+  
+  const { data: customers, isLoading } = useCollection<Customer>(customersCollectionRef);
+
+  const deleteCustomer = async (id: string) => {
+    if (!user) return;
+    try {
+      await deleteDoc(doc(firestore, `users/${user.uid}/customers`, id));
+      toast({
+        title: 'Customer Deleted',
+        description: 'The customer has been successfully deleted.',
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error Deleting Customer',
+        description: error.message,
+      });
     }
-  }, []);
-
-  useEffect(() => {
-    if(customers.length > 0) {
-      localStorage.setItem('customers', JSON.stringify(customers));
-    }
-  }, [customers]);
-
-  const deleteCustomer = (id: string) => {
-    const updatedCustomers = customers.filter((customer) => customer.id !== id);
-    setCustomers(updatedCustomers);
-    localStorage.setItem('customers', JSON.stringify(updatedCustomers));
   };
 
   const downloadCSV = () => {
+    if (!customers) return;
     const headers = ['Name', 'Phone', 'Email', 'Repairs', 'Total Spent'];
     const csvRows = [
       headers.join(','),
-      ...customers.map(c => [c.name, c.phone, c.email, c.repairs, `"${c.spent.toFixed(2)}"`].join(','))
+      ...customers.map(c => [`${c.firstName} ${c.lastName}`, c.phoneNumber, c.email || '', c.totalRepairs, `"${c.totalSpent.toFixed(2)}"`].join(','))
     ];
     const csvContent = csvRows.join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -91,69 +100,79 @@ export default function CustomersPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Customer</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead className="text-center">Repairs</TableHead>
-                <TableHead className="text-right">Total Spent</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {customers.map((customer) => (
-                <TableRow key={customer.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <Avatar>
-                        <AvatarImage src={customer.avatarUrl} alt={customer.name} data-ai-hint="person avatar" />
-                        <AvatarFallback>
-                          {customer.name.charAt(0)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <span className="font-medium">{customer.name}</span>
-                        <div className="text-sm text-muted-foreground">{customer.phone}</div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>{customer.email}</TableCell>
-                  <TableCell className="text-center">{customer.repairs}</TableCell>
-                  <TableCell className="text-right">৳{customer.spent.toFixed(2)}</TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem>View Profile</DropdownMenuItem>
-                        <DropdownMenuItem>View Repairs</DropdownMenuItem>
-                        <DropdownMenuItem>Edit</DropdownMenuItem>
-                        <DropdownMenuItem 
-                          className="text-destructive focus:text-destructive"
-                          onClick={() => deleteCustomer(customer.id)}
-                        >
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
+          {isLoading && <Loader />}
+          {!isLoading && customers && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead className="text-center">Repairs</TableHead>
+                  <TableHead className="text-right">Total Spent</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {customers.map((customer) => (
+                  <TableRow key={customer.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <Avatar>
+                          <AvatarImage src={customer.avatarUrl} alt={`${customer.firstName} ${customer.lastName}`} data-ai-hint="person avatar" />
+                          <AvatarFallback>
+                            {customer.firstName.charAt(0)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <span className="font-medium">{customer.firstName} {customer.lastName}</span>
+                          <div className="text-sm text-muted-foreground">{customer.phoneNumber}</div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>{customer.email}</TableCell>
+                    <TableCell className="text-center">{customer.totalRepairs}</TableCell>
+                    <TableCell className="text-right">৳{customer.totalSpent.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <Link href={`/customers/${customer.id}`}>
+                            <DropdownMenuItem>View Profile</DropdownMenuItem>
+                          </Link>
+                          <DropdownMenuItem>View Repairs</DropdownMenuItem>
+                          <DropdownMenuItem>Edit</DropdownMenuItem>
+                          <DropdownMenuItem 
+                            className="text-destructive focus:text-destructive"
+                            onClick={() => deleteCustomer(customer.id)}
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          {!isLoading && !customers?.length && (
+            <div className="text-center text-muted-foreground py-12">No customers found.</div>
+          )}
         </CardContent>
-        <CardFooter className="justify-end">
-          <Button onClick={downloadCSV}>
-            <Download className="mr-2 h-4 w-4" />
-            Download as XLS
-          </Button>
-        </CardFooter>
+        {customers && customers.length > 0 && (
+          <CardFooter className="justify-end">
+            <Button onClick={downloadCSV}>
+              <Download className="mr-2 h-4 w-4" />
+              Download as XLS
+            </Button>
+          </CardFooter>
+        )}
       </Card>
     </div>
   );

@@ -1,7 +1,6 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -9,31 +8,33 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import type { Customer, Invoice } from '@/lib/types';
-import { customers as initialCustomers, invoices as initialInvoices } from '@/lib/data';
 import { statusStyles as invoiceStatusStyles } from '@/app/invoices/page';
 import { cn } from '@/lib/utils';
 import { Mail, Phone, ShoppingBag, DollarSign } from 'lucide-react';
+import { useUser, useAuth, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { doc, getFirestore, collection, query, where } from 'firebase/firestore';
+import { Loader } from '@/components/loader';
 
 export default function CustomerProfilePage() {
-  const [customer, setCustomer] = useState<Customer | null>(null);
-  const [customerInvoices, setCustomerInvoices] = useState<Invoice[]>([]);
   const params = useParams();
-  const customerId = params.id;
+  const customerId = params.id as string;
+  const { user } = useUser();
+  const auth = useAuth();
+  const firestore = getFirestore(auth.app);
 
-  useEffect(() => {
-    const allCustomers = JSON.parse(localStorage.getItem('customers') || JSON.stringify(initialCustomers)) as Customer[];
-    const allInvoices = JSON.parse(localStorage.getItem('invoices') || JSON.stringify(initialInvoices)) as Invoice[];
-    
-    const foundCustomer = allCustomers.find((c) => c.id === customerId);
-    
-    if (foundCustomer) {
-      setCustomer(foundCustomer);
-      const invoicesForCustomer = allInvoices.filter(
-        (invoice) => invoice.customerPhone === foundCustomer.phone
-      );
-      setCustomerInvoices(invoicesForCustomer);
-    }
-  }, [customerId]);
+  const customerDocRef = useMemoFirebase(() => 
+    user ? doc(firestore, `users/${user.uid}/customers`, customerId) : null
+  , [user, firestore, customerId]);
+  const { data: customer, isLoading: customerLoading } = useDoc<Customer>(customerDocRef);
+
+  const customerInvoicesQuery = useMemoFirebase(() =>
+    user && customerId ? query(collection(firestore, `users/${user.uid}/invoices`), where("customerId", "==", customerId)) : null
+  , [user, firestore, customerId]);
+  const { data: customerInvoices, isLoading: invoicesLoading } = useCollection<Invoice>(customerInvoicesQuery);
+
+  if (customerLoading) {
+    return <Loader />;
+  }
 
   if (!customer) {
     return (
@@ -43,6 +44,8 @@ export default function CustomerProfilePage() {
     );
   }
 
+  const customerName = `${customer.firstName} ${customer.lastName}`;
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Customer Profile" />
@@ -51,28 +54,30 @@ export default function CustomerProfilePage() {
             <Card>
                 <CardHeader className="items-center">
                     <Avatar className="w-24 h-24 mb-4">
-                        <AvatarImage src={customer.avatarUrl} alt={customer.name} data-ai-hint="person avatar" />
-                        <AvatarFallback className="text-3xl">{customer.name.charAt(0)}</AvatarFallback>
+                        <AvatarImage src={customer.avatarUrl} alt={customerName} data-ai-hint="person avatar" />
+                        <AvatarFallback className="text-3xl">{customer.firstName.charAt(0)}</AvatarFallback>
                     </Avatar>
-                    <CardTitle className="text-2xl">{customer.name}</CardTitle>
+                    <CardTitle className="text-2xl">{customerName}</CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm">
                    <div className="flex flex-col gap-3">
-                        <div className="flex items-center gap-3">
-                            <Mail className="h-4 w-4 text-muted-foreground" />
-                            <span>{customer.email}</span>
-                        </div>
+                        {customer.email && (
+                          <div className="flex items-center gap-3">
+                              <Mail className="h-4 w-4 text-muted-foreground" />
+                              <span>{customer.email}</span>
+                          </div>
+                        )}
                          <div className="flex items-center gap-3">
                             <Phone className="h-4 w-4 text-muted-foreground" />
-                            <span>{customer.phone}</span>
+                            <span>{customer.phoneNumber}</span>
                         </div>
                         <div className="flex items-center gap-3">
                             <ShoppingBag className="h-4 w-4 text-muted-foreground" />
-                            <span>{customer.repairs} repairs</span>
+                            <span>{customer.totalRepairs} repairs</span>
                         </div>
                          <div className="flex items-center gap-3">
                             <DollarSign className="h-4 w-4 text-muted-foreground" />
-                            <span>৳{customer.spent.toFixed(2)} total spent</span>
+                            <span>৳{customer.totalSpent.toFixed(2)} total spent</span>
                         </div>
                    </div>
                 </CardContent>
@@ -82,39 +87,41 @@ export default function CustomerProfilePage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Invoice History</CardTitle>
-                    <CardDescription>A list of all invoices for {customer.name}.</CardDescription>
+                    <CardDescription>A list of all invoices for {customerName}.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Invoice #</TableHead>
-                                <TableHead>Date</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead className="text-right">Amount</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {customerInvoices.length > 0 ? (
-                                customerInvoices.map((invoice) => (
-                                    <TableRow key={invoice.id}>
-                                        <TableCell>{invoice.invoiceNumber}</TableCell>
-                                        <TableCell>{invoice.date}</TableCell>
-                                        <TableCell>
-                                             <Badge variant="outline" className={cn("border", invoiceStatusStyles[invoice.status])}>
-                                                {invoice.status}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-right">৳{invoice.amount.toFixed(2)}</TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
-                                <TableRow>
-                                    <TableCell colSpan={4} className="text-center">No invoices found.</TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
+                    {invoicesLoading ? <Loader /> : (
+                      <Table>
+                          <TableHeader>
+                              <TableRow>
+                                  <TableHead>Invoice #</TableHead>
+                                  <TableHead>Date</TableHead>
+                                  <TableHead>Status</TableHead>
+                                  <TableHead className="text-right">Amount</TableHead>
+                              </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                              {customerInvoices && customerInvoices.length > 0 ? (
+                                  customerInvoices.map((invoice) => (
+                                      <TableRow key={invoice.id}>
+                                          <TableCell>{invoice.invoiceNumber}</TableCell>
+                                          <TableCell>{invoice.invoiceDate}</TableCell>
+                                          <TableCell>
+                                               <Badge variant="outline" className={cn("border", invoiceStatusStyles[invoice.status])}>
+                                                  {invoice.status}
+                                              </Badge>
+                                          </TableCell>
+                                          <TableCell className="text-right">৳{invoice.totalAmount.toFixed(2)}</TableCell>
+                                      </TableRow>
+                                  ))
+                              ) : (
+                                  <TableRow>
+                                      <TableCell colSpan={4} className="text-center">No invoices found.</TableCell>
+                                  </TableRow>
+                              )}
+                          </TableBody>
+                      </Table>
+                    )}
                 </CardContent>
             </Card>
         </div>

@@ -27,10 +27,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Download, Search } from 'lucide-react';
-import { invoices as initialInvoices, customers as initialCustomers, products as initialProducts } from '@/lib/data';
 import type { Invoice, InvoiceStatus, Customer, Product } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { CreateInvoiceForm } from '@/components/create-invoice-form';
 import {
   Dialog,
@@ -41,6 +40,9 @@ import {
 } from '@/components/ui/dialog';
 import { InvoicePreview } from '@/components/invoice-preview';
 import { Input } from '@/components/ui/input';
+import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, getFirestore, addDoc, updateDoc, doc, runTransaction } from 'firebase/firestore';
+import { Loader } from '@/components/loader';
 
 export const statusStyles: Record<InvoiceStatus, string> = {
   Paid: 'bg-green-100 text-green-800 border-green-200',
@@ -49,9 +51,20 @@ export const statusStyles: Record<InvoiceStatus, string> = {
 };
 
 export default function InvoicesPage() {
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const { user } = useUser();
+  const auth = useAuth();
+  const firestore = getFirestore(auth.app);
+  
+  const invoicesCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/invoices`) : null, [user, firestore]);
+  const { data: invoices, isLoading: invoicesLoading } = useCollection<Invoice>(invoicesCollectionRef);
+  
+  const customersCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/customers`) : null, [user, firestore]);
+  const { data: customers } = useCollection<Customer>(customersCollectionRef);
+  
+  const productsCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/products`) : null, [user, firestore]);
+  const { data: products } = useCollection<Product>(productsCollectionRef);
+
+
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
@@ -59,139 +72,88 @@ export default function InvoicesPage() {
   const invoicePreviewRef = useRef<{ handlePrint: () => void, handleShare: () => void }>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
-  useEffect(() => {
-    const storedInvoices = localStorage.getItem('invoices');
-    if (storedInvoices) {
-      setInvoices(JSON.parse(storedInvoices));
-    } else {
-      setInvoices(initialInvoices);
-    }
-
-    const storedCustomers = localStorage.getItem('customers');
-    if (storedCustomers) {
-      setCustomers(JSON.parse(storedCustomers));
-    } else {
-      setCustomers(initialCustomers);
-    }
-
-    const storedProducts = localStorage.getItem('products');
-    if (storedProducts) {
-      setProducts(JSON.parse(storedProducts));
-    } else {
-      setProducts(initialProducts);
-    }
-  }, []);
-
   const filteredInvoices = useMemo(() => {
+    if (!invoices) return [];
     if (!searchTerm) return invoices;
     const lowercasedTerm = searchTerm.toLowerCase();
     return invoices.filter(invoice => 
         invoice.customerName.toLowerCase().includes(lowercasedTerm) ||
         invoice.customerPhone.includes(lowercasedTerm) ||
         invoice.invoiceNumber.toLowerCase().includes(lowercasedTerm) ||
-        invoice.date.includes(lowercasedTerm)
+        invoice.invoiceDate.includes(lowercasedTerm)
     );
   }, [invoices, searchTerm]);
 
-  useEffect(() => {
-    if (invoices.length > 0 || localStorage.getItem('invoices')) {
-      localStorage.setItem('invoices', JSON.stringify(invoices));
-    }
-  }, [invoices]);
-
-  useEffect(() => {
-    if (customers.length > 0 || localStorage.getItem('customers')) {
-      localStorage.setItem('customers', JSON.stringify(customers));
-    }
-  }, [customers]);
-
-  useEffect(() => {
-    if (products.length > 0 || localStorage.getItem('products')) {
-      localStorage.setItem('products', JSON.stringify(products));
-    }
-  }, [products]);
-
-  const handleAddInvoice = (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
-    const newInvoice: Invoice = {
-      id: `INV${(invoices.length + 1).toString().padStart(3, '0')}`,
-      invoiceNumber: `INV${(invoices.length + 1).toString().padStart(3, '0')}`,
+  const handleAddInvoice = async (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
+    if (!user) return null;
+    
+    const invoiceNumber = `INV${(invoices?.length || 0 + 1).toString().padStart(3, '0')}`;
+    const newInvoice: Omit<Invoice, 'id'> = {
       ...newInvoiceData,
+      invoiceNumber,
     };
-    const updatedInvoices = [newInvoice, ...invoices];
-    setInvoices(updatedInvoices);
-
-    // Create or update customer profile
-    const existingCustomer = customers.find(c => c.phone === newInvoice.customerPhone);
-
-    if (existingCustomer) {
-      const updatedCustomers = customers.map(c =>
-        c.id === existingCustomer.id
-          ? { ...c, repairs: c.repairs + 1, spent: c.spent + newInvoice.amount }
-          : c
-      );
-      setCustomers(updatedCustomers);
-    } else {
-      const newCustomer: Customer = {
-        id: `C${(customers.length + 1).toString().padStart(3, '0')}`,
-        name: newInvoice.customerName,
-        email: '',
-        phone: newInvoice.customerPhone,
-        repairs: 1,
-        spent: newInvoice.amount,
-        avatarUrl: `https://picsum.photos/seed/${customers.length + 1}/100/100`,
-      };
-      const updatedCustomers = [...customers, newCustomer];
-      setCustomers(updatedCustomers);
-    }
     
-    // Update product stock and add new products if needed
-    let tempProducts = [...products];
-    let newProductsAdded = false;
-    newInvoice.items.forEach(item => {
-        const existingProduct = tempProducts.find(p => p.name.toLowerCase() === item.description.toLowerCase());
-        if (existingProduct) {
-            tempProducts = tempProducts.map(p => 
-                p.id === existingProduct.id
-                ? { ...p, stock: p.stock - item.quantity }
-                : p
-            );
+    const newInvoiceRef = await addDoc(collection(firestore, `users/${user.uid}/invoices`), newInvoice);
+    
+    await runTransaction(firestore, async (transaction) => {
+        const customerQuery = collection(firestore, `users/${user.uid}/customers`);
+        const q = await transaction.get(customerQuery);
+        const existingCustomer = q.docs
+            .map(d => ({...d.data(), id: d.id}))
+            .find(c => c.phoneNumber === newInvoice.customerPhone);
+            
+        if (existingCustomer) {
+            const customerRef = doc(firestore, `users/${user.uid}/customers`, existingCustomer.id);
+            transaction.update(customerRef, {
+                totalRepairs: (existingCustomer.totalRepairs || 0) + 1,
+                totalSpent: (existingCustomer.totalSpent || 0) + newInvoice.totalAmount
+            });
         } else {
-            const newProduct: Product = {
-                id: `PROD${(tempProducts.length + 1).toString().padStart(3, '0')}`,
-                name: item.description,
-                stock: -item.quantity, // Starting with a negative stock as we just 'sold' it.
-                purchasePrice: 0, // Should be updated later
-                salePrice: item.price,
-            };
-            tempProducts.push(newProduct);
-            newProductsAdded = true;
+            const newCustomerRef = doc(collection(firestore, `users/${user.uid}/customers`));
+            transaction.set(newCustomerRef, {
+                firstName: newInvoice.customerName.split(' ')[0],
+                lastName: newInvoice.customerName.split(' ').slice(1).join(' '),
+                phoneNumber: newInvoice.customerPhone,
+                address: newInvoice.customerAddress,
+                totalRepairs: 1,
+                totalSpent: newInvoice.totalAmount,
+                avatarUrl: `https://picsum.photos/seed/${q.size + 1}/100/100`,
+            });
         }
-    });
-    setProducts(tempProducts);
-    if(newProductsAdded){
-        // This is a bit of a hack to force a re-render in the create invoice form
-        const storedProducts = localStorage.getItem('products');
-        if(storedProducts){
-            const parsed = JSON.parse(storedProducts);
-            if(Array.isArray(parsed)){
-                setProducts([...parsed, ...tempProducts.filter(p => !parsed.find((pp: Product) => pp.id === p.id))]);
+
+        newInvoice.items.forEach(async (item) => {
+            const productQuery = collection(firestore, `users/${user.uid}/products`);
+            const productQ = await transaction.get(productQuery);
+            const existingProductDoc = productQ.docs.find(p => p.data().name.toLowerCase() === item.description.toLowerCase());
+
+            if (existingProductDoc) {
+                const productRef = doc(firestore, `users/${user.uid}/products`, existingProductDoc.id);
+                transaction.update(productRef, {
+                    stock: existingProductDoc.data().stock - item.quantity
+                });
+            } else {
+                const newProductRef = doc(collection(firestore, `users/${user.uid}/products`));
+                transaction.set(newProductRef, {
+                    name: item.description,
+                    stock: -item.quantity,
+                    purchasePrice: 0,
+                    salePrice: item.price,
+                });
             }
-        }
-    }
+        });
+    });
     
-    return newInvoice;
+    return { ...newInvoice, id: newInvoiceRef.id };
   };
   
   const handleUpdateInvoice = (updatedInvoiceData: Invoice) => {
-    const updatedInvoices = invoices.map(inv => inv.id === updatedInvoiceData.id ? updatedInvoiceData : inv);
-    setInvoices(updatedInvoices);
+    // This needs to be implemented with Firestore update logic
     setEditingInvoice(null);
     setIsEditDialogOpen(false);
   };
 
   const deleteInvoice = (id: string) => {
-    const updatedInvoices = invoices.filter((invoice) => invoice.id !== id);
-    setInvoices(updatedInvoices);
+    // This needs to be implemented with Firestore delete logic
   };
   
   const handleOpenEditDialog = (invoice: Invoice) => {
@@ -206,42 +168,38 @@ export default function InvoicesPage() {
     }, 100);
   };
   
-  const handlePreview = (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
+  const handlePreview = (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber' | 'totalAmount'> & {totalAmount: number}) => {
     const tempInvoice: Invoice = {
       id: 'temp-id',
       invoiceNumber: 'PREVIEW',
-      ...invoiceData
+      customerId: 'temp-customer',
+      ...invoiceData,
     };
     setSelectedInvoice(tempInvoice);
   };
 
-  const handleActionAndSave = (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>, action: 'print' | 'share') => {
-      const existingInvoice = invoices.find(inv => inv.customerPhone === invoiceData.customerPhone && inv.date === invoiceData.date);
-      let targetInvoice: Invoice;
-      if(existingInvoice) {
-        targetInvoice = existingInvoice;
-      } else {
-        targetInvoice = handleAddInvoice(invoiceData);
-      }
-      setSelectedInvoice(targetInvoice);
-      setIsCreateDialogOpen(false); // Close the creation dialog
+  const handleActionAndSave = async (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>, action: 'print' | 'share') => {
+      const savedInvoice = await handleAddInvoice(invoiceData);
       
-      // We need a timeout to allow the InvoicePreview component to render with the new invoice data
-      // before we try to call the print or share function.
-      setTimeout(() => {
-          if (action === 'print' && invoicePreviewRef.current) {
-              invoicePreviewRef.current.handlePrint();
-          } else if (action === 'share' && invoicePreviewRef.current) {
-              invoicePreviewRef.current.handleShare();
-          }
-      }, 500); // Increased timeout to ensure component is rendered
+      if (savedInvoice) {
+        setSelectedInvoice(savedInvoice);
+        setIsCreateDialogOpen(false); // Close the creation dialog
+        
+        setTimeout(() => {
+            if (action === 'print' && invoicePreviewRef.current) {
+                invoicePreviewRef.current.handlePrint();
+            } else if (action === 'share' && invoicePreviewRef.current) {
+                invoicePreviewRef.current.handleShare();
+            }
+        }, 500); 
+      }
   };
 
   const downloadCSV = () => {
     const headers = ['Invoice #', 'Customer', 'Mobile Number', 'Status', 'Date', 'Delivery Date', 'Amount'];
     const csvRows = [
       headers.join(','),
-      ...filteredInvoices.map(i => [i.invoiceNumber, i.customerName, i.customerPhone, i.status, `"${i.date}"`, i.deliveryDate, i.amount.toFixed(2)].join(','))
+      ...filteredInvoices.map(i => [i.invoiceNumber, i.customerName, i.customerPhone, i.status, `"${i.invoiceDate}"`, i.deliveryDate, i.totalAmount.toFixed(2)].join(','))
     ];
     const csvContent = csvRows.join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -254,6 +212,8 @@ export default function InvoicesPage() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
+  
+  const isLoading = invoicesLoading;
 
   return (
     <div className="flex flex-col gap-6">
@@ -275,7 +235,7 @@ export default function InvoicesPage() {
                 setIsCreateDialogOpen(false);
               }}
               onClose={() => setIsCreateDialogOpen(false)}
-              products={products}
+              products={products || []}
               onPreview={handlePreview}
               onActionAndSave={handleActionAndSave}
             />
@@ -301,72 +261,78 @@ export default function InvoicesPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Invoice #</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Mobile Number</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Delivery Date</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredInvoices.map((invoice) => (
-                <TableRow key={invoice.id}>
-                  <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
-                  <TableCell>{invoice.customerName}</TableCell>
-                  <TableCell>{invoice.customerPhone}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={cn("border", statusStyles[invoice.status])}>
-                      {invoice.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{invoice.date}</TableCell>
-                  <TableCell>{invoice.deliveryDate}</TableCell>
-                  <TableCell className="text-right">৳{invoice.amount.toFixed(2)}</TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setSelectedInvoice(invoice)}>
-                          View Invoice
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleOpenEditDialog(invoice)}>
-                          Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleDownloadPdf(invoice)}>
-                          Download Invoice
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onClick={() => deleteInvoice(invoice.id)}
-                        >
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
+          {isLoading && <Loader />}
+          {!isLoading && invoices && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Invoice #</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Mobile Number</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Delivery Date</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filteredInvoices.map((invoice) => (
+                  <TableRow key={invoice.id}>
+                    <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
+                    <TableCell>{invoice.customerName}</TableCell>
+                    <TableCell>{invoice.customerPhone}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={cn("border", statusStyles[invoice.status])}>
+                        {invoice.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{invoice.invoiceDate}</TableCell>
+                    <TableCell>{invoice.deliveryDate}</TableCell>
+                    <TableCell className="text-right">৳{invoice.totalAmount.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setSelectedInvoice(invoice)}>
+                            View Invoice
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleOpenEditDialog(invoice)}>
+                            Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleDownloadPdf(invoice)}>
+                            Download Invoice
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={() => deleteInvoice(invoice.id)}
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+           {!isLoading && !invoices?.length && (
+            <div className="text-center text-muted-foreground py-12">No invoices found.</div>
+          )}
         </CardContent>
-         <CardFooter className="justify-end">
+         {filteredInvoices.length > 0 && <CardFooter className="justify-end">
           <Button onClick={downloadCSV}>
             <Download className="mr-2 h-4 w-4" />
             Download as CSV
           </Button>
-        </CardFooter>
+        </CardFooter>}
       </Card>
       
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
@@ -376,10 +342,10 @@ export default function InvoicesPage() {
           </DialogHeader>
           {editingInvoice && (
             <CreateInvoiceForm
-              onSuccess={(data) => handleUpdateInvoice({ ...editingInvoice, ...data, amount: data.items.reduce((acc, i) => acc + i.price * i.quantity, 0)})}
+              onSuccess={(data) => handleUpdateInvoice({ ...editingInvoice, ...data, totalAmount: data.items.reduce((acc, i) => acc + i.price * i.quantity, 0)})}
               onClose={() => setIsEditDialogOpen(false)}
               initialData={editingInvoice}
-              products={products}
+              products={products || []}
             />
           )}
         </DialogContent>
@@ -400,9 +366,3 @@ export default function InvoicesPage() {
     </div>
   );
 }
-
-    
-
-    
-
-

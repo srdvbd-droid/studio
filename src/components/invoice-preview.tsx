@@ -56,7 +56,7 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
   };
 
   const handleShare = () => {
-    const message = `Dear ${invoice.customerName}, here is your invoice ${invoice.invoiceNumber} for ৳${invoice.amount.toFixed(2)}. Thank you for your business!`;
+    const message = `Dear ${invoice.customerName}, here is your invoice ${invoice.invoiceNumber} for ৳${invoice.totalAmount.toFixed(2)}. Thank you for your business!`;
     let phoneNumber = invoice.customerPhone.replace(/[^0-9]/g, ''); // Remove non-numeric characters
     if (!phoneNumber.startsWith('88')) {
         phoneNumber = '88' + phoneNumber;
@@ -88,7 +88,7 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
             </div>
             <div>
               <h3 className="text-xl font-semibold">Invoice #{invoice.invoiceNumber}</h3>
-              <p>Date: {invoice.date}</p>
+              <p>Date: {invoice.invoiceDate}</p>
               <p>Delivery Date: {invoice.deliveryDate}</p>
             </div>
           </div>
@@ -125,7 +125,7 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
           </table>
 
           <div className="total">
-            Grand Total: ৳{invoice.amount.toFixed(2)}
+            Grand Total: ৳{invoice.totalAmount.toFixed(2)}
           </div>
         </div>
         
@@ -147,5 +147,3 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
 });
 
 InvoicePreview.displayName = "InvoicePreview";
-
-    

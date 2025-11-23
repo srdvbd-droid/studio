@@ -72,13 +72,27 @@
         "address": {
           "type": "string",
           "description": "The customer's address."
+        },
+        "totalRepairs": {
+            "type": "number",
+            "description": "Total number of repairs for the customer."
+        },
+        "totalSpent": {
+            "type": "number",
+            "description": "Total amount spent by the customer."
+        },
+        "avatarUrl": {
+            "type": "string",
+            "description": "URL for the customer's avatar."
         }
       },
       "required": [
         "id",
         "firstName",
         "lastName",
-        "phoneNumber"
+        "phoneNumber",
+        "totalRepairs",
+        "totalSpent"
       ]
     },
     "Repair": {
@@ -94,6 +108,10 @@
         "customerId": {
           "type": "string",
           "description": "Reference to Customer. (Relationship: Customer 1:N Repair)"
+        },
+        "customerName": {
+            "type": "string",
+            "description": "Denormalized customer name for quick display."
         },
         "deviceModel": {
           "type": "string",
@@ -113,7 +131,8 @@
         },
         "repairStatus": {
           "type": "string",
-          "description": "The current status of the repair."
+          "description": "The current status of the repair.",
+          "enum": ["Pending", "In Progress", "Completed", "Cancelled"]
         },
         "repairCost": {
           "type": "number",
@@ -133,9 +152,12 @@
       "required": [
         "id",
         "customerId",
+        "customerName",
         "deviceModel",
         "issueDescription",
-        "repairStatus"
+        "repairStatus",
+        "repairCost",
+        "dateReceived"
       ]
     },
     "Invoice": {
@@ -148,9 +170,25 @@
           "type": "string",
           "description": "Unique identifier for the invoice."
         },
+        "invoiceNumber": {
+            "type": "string",
+            "description": "The sequential invoice number."
+        },
         "customerId": {
           "type": "string",
           "description": "Reference to Customer. (Relationship: Customer 1:N Invoice)"
+        },
+        "customerName": {
+            "type": "string",
+            "description": "Denormalized customer name for display."
+        },
+        "customerPhone": {
+            "type": "string",
+            "description": "Denormalized customer phone for display."
+        },
+        "customerAddress": {
+            "type": "string",
+            "description": "Denormalized customer address for display."
         },
         "repairId": {
           "type": "string",
@@ -161,9 +199,9 @@
           "description": "The date the invoice was issued.",
           "format": "date-time"
         },
-        "dueDate": {
+        "deliveryDate": {
           "type": "string",
-          "description": "The date the invoice is due.",
+          "description": "The date the items are to be delivered.",
           "format": "date-time"
         },
         "totalAmount": {
@@ -172,22 +210,35 @@
         },
         "status": {
           "type": "string",
-          "description": "The status of the invoice (e.g., paid, unpaid)."
+          "description": "The status of the invoice (e.g., paid, unpaid).",
+          "enum": ["Paid", "Due", "Overdue"]
         },
         "items": {
           "type": "array",
           "description": "A list of items included in the invoice.",
           "items": {
-            "type": "string"
+            "type": "object",
+            "properties": {
+                "description": {"type": "string"},
+                "quantity": {"type": "number"},
+                "price": {"type": "number"}
+            },
+            "required": ["description", "quantity", "price"]
           }
         }
       },
       "required": [
         "id",
+        "invoiceNumber",
         "customerId",
+        "customerName",
+        "customerPhone",
+        "customerAddress",
         "invoiceDate",
+        "deliveryDate",
         "totalAmount",
-        "status"
+        "status",
+        "items"
       ]
     },
     "Transaction": {
@@ -224,6 +275,22 @@
         "type",
         "amount"
       ]
+    },
+    "Product": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Product",
+      "description": "Represents a product in the inventory.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "barcode": { "type": "string" },
+        "stock": { "type": "number" },
+        "purchasePrice": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "discount": { "type": "number" }
+      },
+      "required": ["id", "name", "stock", "purchasePrice", "salePrice"]
     }
   },
   "auth": {
@@ -306,6 +373,26 @@
             {
               "name": "invoiceId",
               "description": "The unique ID of the invoice."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/products/{productId}",
+        "definition": {
+          "entityName": "Product",
+          "schema": {
+            "$ref": "#/backend/entities/Product"
+          },
+          "description": "Stores product inventory specific to a user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The ID of the user who owns the product data."
+            },
+            {
+              "name": "productId",
+              "description": "The unique ID of the product."
             }
           ]
         }

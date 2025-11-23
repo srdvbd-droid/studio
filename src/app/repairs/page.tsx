@@ -25,10 +25,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
-import { repairs as initialRepairs } from '@/lib/data';
 import type { Repair, RepairStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { useEffect, useState } from 'react';
+import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, getFirestore, deleteDoc, doc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { Loader } from '@/components/loader';
 
 export const statusStyles: Record<RepairStatus, string> = {
   Completed: 'bg-green-100 text-green-800 border-green-200',
@@ -38,27 +40,32 @@ export const statusStyles: Record<RepairStatus, string> = {
 };
 
 export default function RepairsPage() {
-  const [repairs, setRepairs] = useState<Repair[]>([]);
+  const { user } = useUser();
+  const auth = useAuth();
+  const firestore = getFirestore(auth.app);
+  const { toast } = useToast();
 
-  useEffect(() => {
-    const storedRepairs = localStorage.getItem('repairs');
-    if (storedRepairs) {
-      setRepairs(JSON.parse(storedRepairs));
-    } else {
-      setRepairs(initialRepairs);
+  const repairsCollectionRef = useMemoFirebase(() => 
+    user ? collection(firestore, `users/${user.uid}/repairs`) : null
+  , [user, firestore]);
+  
+  const { data: repairs, isLoading } = useCollection<Repair>(repairsCollectionRef);
+
+  const deleteRepair = async (id: string) => {
+    if (!user) return;
+    try {
+      await deleteDoc(doc(firestore, `users/${user.uid}/repairs`, id));
+      toast({
+        title: 'Repair Deleted',
+        description: 'The repair has been successfully deleted.',
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error Deleting Repair',
+        description: error.message,
+      });
     }
-  }, []);
-
-  useEffect(() => {
-    if (repairs.length > 0 || localStorage.getItem('repairs')) {
-      localStorage.setItem('repairs', JSON.stringify(repairs));
-    }
-  }, [repairs]);
-
-  const deleteRepair = (id: string) => {
-    const updatedRepairs = repairs.filter((repair) => repair.id !== id);
-    setRepairs(updatedRepairs);
-    localStorage.setItem('repairs', JSON.stringify(updatedRepairs));
   };
 
   return (
@@ -77,59 +84,65 @@ export default function RepairsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Repair ID</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Device</TableHead>
-                <TableHead>Issue</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Date Logged</TableHead>
-                <TableHead className="text-right">Cost</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {repairs.map((repair) => (
-                <TableRow key={repair.id}>
-                  <TableCell className="font-medium">{repair.id}</TableCell>
-                  <TableCell>{repair.customerName}</TableCell>
-                  <TableCell>{repair.device}</TableCell>
-                  <TableCell>{repair.issue}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={cn("border", statusStyles[repair.status])}>
-                      {repair.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{repair.createdAt}</TableCell>
-                  <TableCell className="text-right">৳{repair.cost.toFixed(2)}</TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem>View Details</DropdownMenuItem>
-                        <DropdownMenuItem>Update Status</DropdownMenuItem>
-                        <DropdownMenuItem>Generate Invoice</DropdownMenuItem>
-                        <DropdownMenuItem 
-                          className="text-destructive focus:text-destructive"
-                          onClick={() => deleteRepair(repair.id)}
-                        >
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
+          {isLoading && <Loader />}
+          {!isLoading && repairs && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Repair ID</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Device</TableHead>
+                  <TableHead>Issue</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Date Logged</TableHead>
+                  <TableHead className="text-right">Cost</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {repairs.map((repair) => (
+                  <TableRow key={repair.id}>
+                    <TableCell className="font-medium">{repair.id}</TableCell>
+                    <TableCell>{repair.customerName}</TableCell>
+                    <TableCell>{repair.deviceModel}</TableCell>
+                    <TableCell>{repair.issueDescription}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={cn("border", statusStyles[repair.repairStatus])}>
+                        {repair.repairStatus}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{new Date(repair.dateReceived).toLocaleDateString()}</TableCell>
+                    <TableCell className="text-right">৳{repair.repairCost.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem>View Details</DropdownMenuItem>
+                          <DropdownMenuItem>Update Status</DropdownMenuItem>
+                          <DropdownMenuItem>Generate Invoice</DropdownMenuItem>
+                          <DropdownMenuItem 
+                            className="text-destructive focus:text-destructive"
+                            onClick={() => deleteRepair(repair.id)}
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+           {!isLoading && !repairs?.length && (
+            <div className="text-center text-muted-foreground py-12">No repairs found.</div>
+          )}
         </CardContent>
       </Card>
     </div>

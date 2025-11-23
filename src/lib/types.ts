@@ -1,10 +1,13 @@
 export type Customer = {
   id: string;
-  name: string;
-  email: string;
-  phone: string;
-  repairs: number;
-  spent: number;
+  firstName: string;
+  lastName: string;
+  email?: string;
+  phoneNumber: string;
+  address?: string;
+  // Denormalized fields for quick access
+  totalRepairs: number;
+  totalSpent: number;
   avatarUrl: string;
 };
 
@@ -12,12 +15,16 @@ export type RepairStatus = "Pending" | "In Progress" | "Completed" | "Cancelled"
 
 export type Repair = {
   id: string;
-  customerName: string;
-  device: string;
-  issue: string;
-  status: RepairStatus;
-  createdAt: string;
-  cost: number;
+  customerId: string;
+  customerName: string; // denormalized for easy display
+  deviceModel: string;
+  issueDescription: string;
+  repairNotes?: string;
+  partsUsed?: string;
+  repairStatus: RepairStatus;
+  repairCost: number;
+  dateReceived: string;
+  dateCompleted?: string;
 };
 
 export type InvoiceStatus = "Paid" | "Due" | "Overdue";
@@ -31,12 +38,14 @@ export type InvoiceItem = {
 export type Invoice = {
   id: string;
   invoiceNumber: string;
-  customerName: string;
-  customerPhone: string;
-  customerAddress: string;
-  date: string;
-  deliveryDate: string;
-  amount: number;
+  customerId: string;
+  customerName: string; // denormalized
+  customerPhone: string; // denormalized
+  customerAddress: string; // denormalized
+  repairId?: string;
+  invoiceDate: string;
+  deliveryDate: string; // Changed from dueDate to reflect usage
+  totalAmount: number;
   status: InvoiceStatus;
   items: InvoiceItem[];
 };
@@ -45,7 +54,7 @@ export type TransactionType = "Income" | "Expense";
 
 export type Transaction = {
   id: string;
-  date: string;
+  transactionDate: string;
   description: string;
   amount: number;
   type: TransactionType;

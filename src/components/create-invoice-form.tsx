@@ -49,14 +49,14 @@ const formSchema = z.object({
 
 type CreateInvoiceFormValues = z.infer<typeof formSchema>;
 
-type OmitInvoice = Omit<Invoice, 'id' | 'invoiceNumber'>;
+type OmitInvoice = Omit<Invoice, 'id' | 'invoiceNumber' | 'customerId'>;
 
 type CreateInvoiceFormProps = {
   onSuccess: (invoice: OmitInvoice) => void;
   onClose: () => void;
   initialData?: Invoice | null;
   products: Product[];
-  onPreview?: (invoiceData: OmitInvoice) => void;
+  onPreview?: (invoiceData: OmitInvoice & {totalAmount: number}) => void;
   onActionAndSave?: (invoiceData: OmitInvoice, action: 'print' | 'share') => void;
 };
 
@@ -75,9 +75,10 @@ export function CreateInvoiceForm({
 
   const getDefaultValues = () => {
     if (initialData) {
+      const deliveryDate = typeof initialData.deliveryDate === 'string' ? parse(initialData.deliveryDate, 'PPP', new Date()) : new Date();
       return {
         ...initialData,
-        deliveryDate: parse(initialData.deliveryDate, 'PPP', new Date()),
+        deliveryDate,
         items: initialData.items.map(item => ({
           ...item,
           price: item.price,
@@ -145,17 +146,15 @@ export function CreateInvoiceForm({
   const removeItem = (index: number) => {
     const items = form.getValues('items');
     form.setValue('items', items.filter((_, i) => i !== index), { shouldDirty: true, shouldValidate: true });
-    // This effect will recalculate total:
-    // setTotalAmount(calculateTotal()); 
   };
   
   const getInvoiceData = (values: CreateInvoiceFormValues): OmitInvoice => {
-    const amount = calculateTotal();
+    const totalAmount = calculateTotal();
     return {
       ...values,
-      date: initialData?.date || new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short'}),
+      invoiceDate: initialData?.invoiceDate || new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short'}),
       deliveryDate: format(values.deliveryDate, 'PPP'),
-      amount,
+      totalAmount,
       items: values.items.map(item => ({...item, price: Number(item.price)}))
     };
   };
@@ -197,10 +196,8 @@ export function CreateInvoiceForm({
     const index = scanningItemIndex;
     if (index === null) return;
   
-    // 1. Try for an exact match first
     let product = products.find(p => p.barcode === barcode);
   
-    // 2. If no exact match, try for a partial match (first 10 chars)
     if (!product && barcode.length >= 10) {
       const partialBarcode = barcode.substring(0, 10);
       product = products.find(p => p.barcode && p.barcode.startsWith(partialBarcode));
@@ -211,14 +208,11 @@ export function CreateInvoiceForm({
       form.setValue(`items.${index}.price`, product.salePrice);
       toast({ title: "স্ক্যান সম্পন্ন!", description: `Product: ${product.name}` });
     } else {
-      // If no product found, add a new item line if the current one is not empty
       const items = form.getValues('items');
       const currentItem = items[index];
       if (currentItem && currentItem.description) {
-        // Current item is filled, add a new one for the scanned code
         form.setValue('items', [...items, { description: barcode, quantity: 1, price: '' as any }]);
       } else {
-        // Current item is empty, fill it
         form.setValue(`items.${index}.description`, barcode);
       }
       toast({ title: "বারকোড স্ক্যান হয়েছে", description: `Code: ${barcode}. Product not found, please enter price manually.` });

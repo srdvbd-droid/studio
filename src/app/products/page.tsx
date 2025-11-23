@@ -24,9 +24,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
-import { products as initialProducts } from '@/lib/data';
 import type { Product } from '@/lib/types';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
@@ -36,38 +35,57 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { CreateProductForm } from '@/components/create-product-form';
+import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, getFirestore, addDoc, deleteDoc, doc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { Loader } from '@/components/loader';
 
 export default function ProductsPage() {
-  const [products, setProducts] = useState<Product[]>([]);
+  const { user } = useUser();
+  const auth = useAuth();
+  const firestore = getFirestore(auth.app);
+  const { toast } = useToast();
+
+  const productsCollectionRef = useMemoFirebase(() => 
+    user ? collection(firestore, `users/${user.uid}/products`) : null
+  , [user, firestore]);
+
+  const { data: products, isLoading } = useCollection<Product>(productsCollectionRef);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
 
-  useEffect(() => {
-    const storedProducts = localStorage.getItem('products');
-    if (storedProducts) {
-      setProducts(JSON.parse(storedProducts));
-    } else {
-      setProducts(initialProducts);
+  const handleAddProduct = async (newProductData: Omit<Product, 'id'>) => {
+    if (!user) return;
+    try {
+      await addDoc(collection(firestore, `users/${user.uid}/products`), newProductData);
+      toast({
+        title: 'Product Added',
+        description: `Product "${newProductData.name}" has been added.`,
+      });
+      setIsCreateDialogOpen(false);
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error Adding Product',
+        description: error.message,
+      });
     }
-  }, []);
-
-  useEffect(() => {
-    if (products.length > 0 || localStorage.getItem('products')) {
-      localStorage.setItem('products', JSON.stringify(products));
-    }
-  }, [products]);
-
-  const handleAddProduct = (newProductData: Omit<Product, 'id'>) => {
-    const newProduct: Product = {
-      id: `PROD${(products.length + 1).toString().padStart(3, '0')}`,
-      ...newProductData,
-    };
-    const updatedProducts = [newProduct, ...products];
-    setProducts(updatedProducts);
   };
 
-  const deleteProduct = (id: string) => {
-    const updatedProducts = products.filter((product) => product.id !== id);
-    setProducts(updatedProducts);
+  const deleteProduct = async (id: string) => {
+    if (!user) return;
+    try {
+      await deleteDoc(doc(firestore, `users/${user.uid}/products`, id));
+      toast({
+        title: 'Product Deleted',
+        description: 'The product has been successfully deleted.',
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error Deleting Product',
+        description: error.message,
+      });
+    }
   };
 
   return (
@@ -99,54 +117,60 @@ export default function ProductsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Product Name</TableHead>
-                <TableHead>Barcode</TableHead>
-                <TableHead className="text-center">Stock</TableHead>
-                <TableHead className="text-right">Purchase Price</TableHead>
-                <TableHead className="text-right">Sale Price</TableHead>
-                <TableHead className="text-center">Discount</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {products.map((product) => (
-                <TableRow key={product.id}>
-                  <TableCell className="font-medium">{product.name}</TableCell>
-                  <TableCell>{product.barcode || '-'}</TableCell>
-                  <TableCell className="text-center">{product.stock}</TableCell>
-                  <TableCell className="text-right">৳{product.purchasePrice.toFixed(2)}</TableCell>
-                  <TableCell className="text-right">৳{product.salePrice.toFixed(2)}</TableCell>
-                  <TableCell className="text-center">
-                    {product.discount ? <Badge variant="secondary">{product.discount}%</Badge> : '-'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem>Edit</DropdownMenuItem>
-                        <DropdownMenuItem>Update Stock</DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onClick={() => deleteProduct(product.id)}
-                        >
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
+          {isLoading && <Loader />}
+          {!isLoading && products && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product Name</TableHead>
+                  <TableHead>Barcode</TableHead>
+                  <TableHead className="text-center">Stock</TableHead>
+                  <TableHead className="text-right">Purchase Price</TableHead>
+                  <TableHead className="text-right">Sale Price</TableHead>
+                  <TableHead className="text-center">Discount</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {products.map((product) => (
+                  <TableRow key={product.id}>
+                    <TableCell className="font-medium">{product.name}</TableCell>
+                    <TableCell>{product.barcode || '-'}</TableCell>
+                    <TableCell className="text-center">{product.stock}</TableCell>
+                    <TableCell className="text-right">৳{product.purchasePrice.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">৳{product.salePrice.toFixed(2)}</TableCell>
+                    <TableCell className="text-center">
+                      {product.discount ? <Badge variant="secondary">{product.discount}%</Badge> : '-'}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem>Edit</DropdownMenuItem>
+                          <DropdownMenuItem>Update Stock</DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={() => deleteProduct(product.id)}
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+           {!isLoading && !products?.length && (
+            <div className="text-center text-muted-foreground py-12">No products found.</div>
+          )}
         </CardContent>
       </Card>
     </div>

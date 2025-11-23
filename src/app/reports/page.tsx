@@ -13,15 +13,16 @@ import { MonthlySummaryChart } from '@/components/charts/monthly-summary-chart';
 import { DollarSign, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Invoice, Repair, Customer } from '@/lib/types';
-import { invoices as initialInvoices, repairs as initialRepairs, customers as initialCustomers } from '@/lib/data';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DateRange } from 'react-day-picker';
-import { addDays, format, startOfMonth, endOfMonth, isWithinInterval, parse } from 'date-fns';
+import { addDays, format, startOfMonth, endOfMonth, isWithinInterval, parse, parseISO } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { CalendarIcon } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
+import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, getFirestore } from 'firebase/firestore';
 
 type ReportData = {
   month: string;
@@ -39,48 +40,53 @@ type ReportStats = {
 };
 
 export default function ReportsPage() {
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [repairs, setRepairs] = useState<Repair[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const { user } = useUser();
+  const auth = useAuth();
+  const firestore = getFirestore(auth.app);
+  
+  const invoicesCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/invoices`) : null, [user, firestore]);
+  const { data: invoices } = useCollection<Invoice>(invoicesCollectionRef);
+
+  const repairsCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/repairs`) : null, [user, firestore]);
+  const { data: repairs } = useCollection<Repair>(repairsCollectionRef);
+
+  const customersCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/customers`) : null, [user, firestore]);
+  const { data: customers } = useCollection<Customer>(customersCollectionRef);
+
   const [reportData, setReportData] = useState<ReportStats | null>(null);
   const [date, setDate] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date()),
   });
 
-  useEffect(() => {
-    const storedInvoices = localStorage.getItem('invoices');
-    setInvoices(storedInvoices ? JSON.parse(storedInvoices) : initialInvoices);
-
-    const storedRepairs = localStorage.getItem('repairs');
-    setRepairs(storedRepairs ? JSON.parse(storedRepairs) : initialRepairs);
-
-    const storedCustomers = localStorage.getItem('customers');
-    setCustomers(storedCustomers ? JSON.parse(storedCustomers) : initialCustomers);
-  }, []);
-
   const generateReport = (startDate: Date, endDate: Date) => {
+    if (!invoices || !repairs || !customers) {
+        setReportData(null);
+        return;
+    }
+
     const filteredInvoices = invoices.filter(inv => {
-      const invDate = parse(inv.date, 'M/d/yy, h:mm:ss a', new Date());
+      // Assuming inv.invoiceDate is a string like "10/15/23, 12:00:00 AM"
+      const invDate = parse(inv.invoiceDate, 'M/d/yy, h:mm:ss a', new Date());
       return inv.status === 'Paid' && isWithinInterval(invDate, { start: startDate, end: endDate });
     });
 
     const filteredRepairs = repairs.filter(r => {
-       const repairDate = new Date(r.createdAt);
+       const repairDate = parseISO(r.dateReceived);
        return isWithinInterval(repairDate, { start: startDate, end: endDate });
     });
 
     const customerFirstInvoiceDate: Record<string, Date> = {};
-    [...invoices].sort((a,b) => parse(a.date, 'M/d/yy, h:mm:ss a', new Date()).getTime() - parse(b.date, 'M/d/yy, h:mm:ss a', new Date()).getTime()).forEach(invoice => {
+    [...invoices].sort((a,b) => parse(a.invoiceDate, 'M/d/yy, h:mm:ss a', new Date()).getTime() - parse(b.invoiceDate, 'M/d/yy, h:mm:ss a', new Date()).getTime()).forEach(invoice => {
         if (!customerFirstInvoiceDate[invoice.customerPhone]) {
-            customerFirstInvoiceDate[invoice.customerPhone] = parse(invoice.date, 'M/d/yy, h:mm:ss a', new Date());
+            customerFirstInvoiceDate[invoice.customerPhone] = parse(invoice.invoiceDate, 'M/d/yy, h:mm:ss a', new Date());
         }
     });
 
     const newCustomers = Object.values(customerFirstInvoiceDate).filter(d => isWithinInterval(d, { start: startDate, end: endDate })).length;
 
-    const totalIncome = filteredInvoices.reduce((acc, item) => acc + item.amount, 0);
-    const totalExpenses = filteredRepairs.reduce((acc, item) => acc + item.cost, 0);
+    const totalIncome = filteredInvoices.reduce((acc, item) => acc + item.totalAmount, 0);
+    const totalExpenses = filteredRepairs.reduce((acc, item) => acc + item.repairCost, 0);
     const netProfit = totalIncome - totalExpenses;
     const totalCustomers = customers.length;
 
@@ -118,17 +124,19 @@ export default function ReportsPage() {
   }
   
   useEffect(() => {
-    if(invoices.length > 0 || repairs.length > 0 || customers.length > 0) {
+    if((invoices || repairs || customers)) {
       const fromDate = date?.from || startOfMonth(new Date());
       const toDate = date?.to || endOfMonth(new Date());
       generateReport(fromDate, toDate);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invoices, repairs, customers]);
 
   useEffect(() => {
     if (date?.from && date?.to) {
       generateReport(date.from, date.to);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
 
 

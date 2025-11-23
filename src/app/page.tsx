@@ -22,43 +22,59 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useEffect, useState } from 'react';
 import type { Invoice, Repair, Customer } from '@/lib/types';
-import { invoices as initialInvoices, repairs as initialRepairs, customers as initialCustomers } from '@/lib/data';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { statusStyles as invoiceStatusStyles } from './invoices/page';
 import { statusStyles as repairStatusStyles } from './repairs/page';
-import { useUser } from '@/firebase';
+import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { Loader } from '@/components/loader';
+import { collection, getFirestore, query, orderBy, limit } from 'firebase/firestore';
 
 
 function DashboardComponent() {
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [repairs, setRepairs] = useState<Repair[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const { user } = useUser();
+  const auth = useAuth();
+  const firestore = getFirestore(auth.app);
+  
+  const invoicesQuery = useMemoFirebase(() => 
+    user ? query(collection(firestore, `users/${user.uid}/invoices`), orderBy('invoiceDate', 'desc'), limit(5)) : null
+  , [user, firestore]);
+  const { data: recentInvoices, isLoading: invoicesLoading } = useCollection<Invoice>(invoicesQuery);
 
-  useEffect(() => {
-    const storedInvoices = localStorage.getItem('invoices');
-    setInvoices(storedInvoices ? JSON.parse(storedInvoices) : initialInvoices);
-    
-    const storedRepairs = localStorage.getItem('repairs');
-    setRepairs(storedRepairs ? JSON.parse(storedRepairs) : initialRepairs);
+  const allInvoicesQuery = useMemoFirebase(() => 
+    user ? collection(firestore, `users/${user.uid}/invoices`) : null
+  , [user, firestore]);
+  const { data: allInvoices, isLoading: allInvoicesLoading } = useCollection<Invoice>(allInvoicesQuery);
 
-    const storedCustomers = localStorage.getItem('customers');
-    setCustomers(storedCustomers ? JSON.parse(storedCustomers) : initialCustomers);
-  }, []);
+  const repairsQuery = useMemoFirebase(() => 
+    user ? query(collection(firestore, `users/${user.uid}/repairs`), orderBy('dateReceived', 'desc'), limit(5)) : null
+  , [user, firestore]);
+  const { data: recentRepairs, isLoading: repairsLoading } = useCollection<Repair>(repairsQuery);
 
-  const totalRevenue = invoices
-    .filter(inv => inv.status === 'Paid')
-    .reduce((sum, inv) => sum + inv.amount, 0);
+  const allRepairsQuery = useMemoFirebase(() => 
+    user ? collection(firestore, `users/${user.uid}/repairs`) : null
+  , [user, firestore]);
+  const { data: allRepairs, isLoading: allRepairsLoading } = useCollection<Repair>(allRepairsQuery);
 
-  const pendingRepairs = repairs.filter(r => r.status === 'In Progress' || r.status === 'Pending').length;
+  const customersQuery = useMemoFirebase(() => 
+    user ? collection(firestore, `users/${user.uid}/customers`) : null
+  , [user, firestore]);
+  const { data: customers, isLoading: customersLoading } = useCollection<Customer>(customersQuery);
+  
 
-  const recentInvoices = [...invoices].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
-  const recentRepairs = [...repairs].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
+  const totalRevenue = allInvoices
+    ?.filter(inv => inv.status === 'Paid')
+    .reduce((sum, inv) => sum + inv.totalAmount, 0) || 0;
 
+  const pendingRepairs = allRepairs?.filter(r => r.repairStatus === 'In Progress' || r.repairStatus === 'Pending').length || 0;
+
+  const isLoading = invoicesLoading || allInvoicesLoading || repairsLoading || allRepairsLoading || customersLoading;
+
+  if (isLoading) {
+    return <Loader />;
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -89,7 +105,7 @@ function DashboardComponent() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{customers.length}</div>
+            <div className="text-2xl font-bold">{customers?.length || 0}</div>
             <p className="text-xs text-muted-foreground">Total customers in database</p>
           </CardContent>
         </Card>
@@ -102,16 +118,16 @@ function DashboardComponent() {
             <CardDescription>Last 5 invoices created.</CardDescription>
           </CardHeader>
           <CardContent className="flex-grow">
-            {recentInvoices.length > 0 ? (
+            {recentInvoices && recentInvoices.length > 0 ? (
                <ul className="space-y-3">
                 {recentInvoices.map(invoice => (
                   <li key={invoice.id} className="flex justify-between items-center">
                     <div>
                       <p className="font-medium">{invoice.customerName} - {invoice.invoiceNumber}</p>
-                      <p className="text-sm text-muted-foreground">{invoice.date}</p>
+                      <p className="text-sm text-muted-foreground">{invoice.invoiceDate}</p>
                     </div>
                     <div className="text-right">
-                       <p className="font-medium">৳{invoice.amount.toFixed(2)}</p>
+                       <p className="font-medium">৳{invoice.totalAmount.toFixed(2)}</p>
                        <Badge variant="outline" className={cn("border text-xs", invoiceStatusStyles[invoice.status])}>{invoice.status}</Badge>
                     </div>
                   </li>
@@ -130,17 +146,17 @@ function DashboardComponent() {
              <CardDescription>Last 5 repairs logged.</CardDescription>
           </CardHeader>
           <CardContent className="flex-grow">
-             {recentRepairs.length > 0 ? (
+             {recentRepairs && recentRepairs.length > 0 ? (
                <ul className="space-y-3">
                 {recentRepairs.map(repair => (
                   <li key={repair.id} className="flex justify-between items-center">
                     <div>
-                      <p className="font-medium">{repair.customerName} - <span className="text-muted-foreground">{repair.device}</span></p>
-                       <p className="text-sm text-muted-foreground">{repair.createdAt}</p>
+                      <p className="font-medium">{repair.customerName} - <span className="text-muted-foreground">{repair.deviceModel}</span></p>
+                       <p className="text-sm text-muted-foreground">{new Date(repair.dateReceived).toLocaleDateString()}</p>
                     </div>
                      <div className="text-right">
-                       <p className="font-medium">৳{repair.cost.toFixed(2)}</p>
-                       <Badge variant="outline" className={cn("border text-xs", repairStatusStyles[repair.status])}>{repair.status}</Badge>
+                       <p className="font-medium">৳{repair.repairCost.toFixed(2)}</p>
+                       <Badge variant="outline" className={cn("border text-xs", repairStatusStyles[repair.repairStatus])}>{repair.repairStatus}</Badge>
                     </div>
                   </li>
                 ))}
@@ -172,13 +188,12 @@ export default function Page() {
     { value: 'settings', label: 'Settings', icon: Settings, color: 'bg-gray-500' },
   ];
   
-  useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.push('/login');
-    }
-  }, [user, isUserLoading, router]);
-
-  if (isUserLoading || !user) {
+  if (isUserLoading) {
+    return <Loader />;
+  }
+  
+  if (!user) {
+    router.push('/login');
     return <Loader />;
   }
 
