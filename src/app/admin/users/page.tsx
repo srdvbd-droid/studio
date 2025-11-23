@@ -32,6 +32,7 @@ import { Loader } from '@/components/loader';
 import { updateUserProfile } from '@/lib/user-actions';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 
 export default function UsersPage() {
   const auth = useAuth();
