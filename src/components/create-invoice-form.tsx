@@ -75,6 +75,10 @@ export function CreateInvoiceForm({
       return {
         ...initialData,
         deliveryDate: parse(initialData.deliveryDate, 'PPP', new Date()),
+        items: initialData.items.map(item => ({
+          ...item,
+          price: item.price,
+        })),
       };
     }
     return {
@@ -83,7 +87,7 @@ export function CreateInvoiceForm({
       customerAddress: '',
       deliveryDate: new Date(),
       status: 'Due' as 'Due' | 'Paid' | 'Overdue',
-      items: [{ description: '', quantity: 1, price: 0 }],
+      items: [{ description: '', quantity: 1, price: '' as any }],
     };
   };
 
@@ -94,7 +98,7 @@ export function CreateInvoiceForm({
 
   const calculateTotal = () => {
     const items = form.getValues('items');
-    return items.reduce((acc, item) => acc + (item.quantity * item.price), 0);
+    return items.reduce((acc, item) => acc + (item.quantity * (item.price || 0)), 0);
   };
   
   const [totalAmount, setTotalAmount] = useState(calculateTotal());
@@ -111,6 +115,7 @@ export function CreateInvoiceForm({
     });
     setProductSuggestions(newSuggestions);
     
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemsWatch, products]);
 
   const handleItemChange = () => {
@@ -128,7 +133,7 @@ export function CreateInvoiceForm({
 
   const addItem = () => {
     const items = form.getValues('items');
-    form.setValue('items', [...items, { description: '', quantity: 1, price: 0 }]);
+    form.setValue('items', [...items, { description: '', quantity: 1, price: '' as any }]);
   };
 
   const removeItem = (index: number) => {
@@ -143,6 +148,7 @@ export function CreateInvoiceForm({
       date: initialData?.date || new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short'}),
       deliveryDate: format(values.deliveryDate, 'PPP'),
       amount,
+      items: values.items.map(item => ({...item, price: Number(item.price)}))
     };
   };
 
@@ -387,3 +393,5 @@ export function CreateInvoiceForm({
     </Form>
   );
 }
+
+    
