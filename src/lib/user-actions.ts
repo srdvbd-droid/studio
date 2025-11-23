@@ -1,14 +1,28 @@
 
 'use server';
 
-import { initializeFirebase, setDocumentNonBlocking } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { setDocumentNonBlocking } from '@/firebase';
+import { doc, getFirestore } from 'firebase/firestore';
 import type { UserProfile } from './types';
+import { getAuth } from 'firebase/auth';
+import { getApp, getApps, initializeApp } from 'firebase/app';
+import { firebaseConfig } from '@/firebase/config';
 
 type UserProfileUpdate = Partial<Omit<UserProfile, 'id' | 'email'>>;
 
+// This is a temporary solution to initialize firebase on the server.
+// In a real app, you would use the Firebase Admin SDK for server-side operations.
+function getFirebaseServer() {
+    if (getApps().length === 0) {
+        return initializeApp(firebaseConfig);
+    }
+    return getApp();
+}
+
+
 export async function updateUserProfile(userId: string, data: UserProfileUpdate) {
-  const { firestore } = initializeFirebase();
+  const app = getFirebaseServer();
+  const firestore = getFirestore(app);
   const userDocRef = doc(firestore, 'users', userId);
   
   const updateData: Partial<UserProfile> = {};
