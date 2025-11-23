@@ -65,13 +65,10 @@ export function CreateProductForm({ onSuccess, onClose, initialData }: CreatePro
   };
 
   const stopScanning = () => {
-    codeReaderRef.current.reset();
-    if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
-        videoRef.current.srcObject = null;
+    if (isScanning) {
+        codeReaderRef.current.reset();
+        setIsScanning(false);
     }
-    setIsScanning(false);
   };
   
   const startScanning = async () => {
@@ -82,7 +79,6 @@ export function CreateProductForm({ onSuccess, onClose, initialData }: CreatePro
 
           const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
           videoElement.srcObject = stream;
-          videoElement.style.display = 'block';
 
           codeReaderRef.current.decodeFromStream(stream, videoElement, (result, error) => {
               if (result) {
@@ -115,7 +111,7 @@ export function CreateProductForm({ onSuccess, onClose, initialData }: CreatePro
     <>
       {isScanning && (
         <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex flex-col items-center justify-center p-4">
-          <video ref={videoRef} className="w-full max-w-md h-auto rounded-lg" playsInline />
+          <video ref={videoRef} className="w-full max-w-md h-auto rounded-lg" playsInline autoPlay muted/>
           <Button onClick={stopScanning} className="mt-4">Cancel Scan</Button>
         </div>
       )}
@@ -220,3 +216,5 @@ export function CreateProductForm({ onSuccess, onClose, initialData }: CreatePro
     </>
   );
 }
+
+    

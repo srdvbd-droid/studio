@@ -146,6 +146,7 @@ export function CreateInvoiceForm({
   const removeItem = (index: number) => {
     const items = form.getValues('items');
     form.setValue('items', items.filter((_, i) => i !== index), { shouldDirty: true });
+    setTotalAmount(calculateTotal());
   };
   
   const getInvoiceData = (values: CreateInvoiceFormValues): OmitInvoice => {
@@ -187,15 +188,11 @@ export function CreateInvoiceForm({
   }
   
   const stopScanning = () => {
-    codeReaderRef.current.reset();
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-      videoRef.current.srcObject = null;
+    if (isScanning !== null) {
+        codeReaderRef.current.reset();
+        setIsScanning(null);
     }
-    setIsScanning(null);
   };
-
 
   const startScanning = async (index: number) => {
     setIsScanning(index);
@@ -205,8 +202,7 @@ export function CreateInvoiceForm({
 
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
         videoElement.srcObject = stream;
-        videoElement.style.display = 'block';
-
+       
         codeReaderRef.current.decodeFromStream(stream, videoElement, (result, error) => {
             if (result) {
                 const scannedText = result.getText();
@@ -247,6 +243,12 @@ export function CreateInvoiceForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {isScanning !== null && (
+            <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex flex-col items-center justify-center p-4">
+              <video ref={videoRef} className="w-full max-w-md h-auto rounded-lg" playsInline autoPlay muted/>
+              <Button onClick={stopScanning} className="mt-4">Cancel Scan</Button>
+            </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             control={form.control}
@@ -356,12 +358,6 @@ export function CreateInvoiceForm({
         
         <div>
           <FormLabel>Items</FormLabel>
-          {isScanning !== null && (
-            <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex flex-col items-center justify-center p-4">
-              <video ref={videoRef} className="w-full max-w-md h-auto rounded-lg" playsInline />
-              <Button onClick={stopScanning} className="mt-4">Cancel Scan</Button>
-            </div>
-          )}
           <div className="space-y-3">
             {form.watch('items').map((item, index) => (
               <div key={index} className="relative p-3 border rounded-lg space-y-2">
@@ -469,3 +465,5 @@ export function CreateInvoiceForm({
     </Form>
   );
 }
+
+    

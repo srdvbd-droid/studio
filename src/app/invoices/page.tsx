@@ -132,6 +132,7 @@ export default function InvoicesPage() {
     
     // Update product stock and add new products if needed
     let tempProducts = [...products];
+    let newProductsAdded = false;
     newInvoice.items.forEach(item => {
         const existingProduct = tempProducts.find(p => p.name.toLowerCase() === item.description.toLowerCase());
         if (existingProduct) {
@@ -149,9 +150,20 @@ export default function InvoicesPage() {
                 salePrice: item.price,
             };
             tempProducts.push(newProduct);
+            newProductsAdded = true;
         }
     });
     setProducts(tempProducts);
+    if(newProductsAdded){
+        // This is a bit of a hack to force a re-render in the create invoice form
+        const storedProducts = localStorage.getItem('products');
+        if(storedProducts){
+            const parsed = JSON.parse(storedProducts);
+            if(Array.isArray(parsed)){
+                setProducts([...parsed, ...tempProducts.filter(p => !parsed.find((pp: Product) => pp.id === p.id))]);
+            }
+        }
+    }
     
     return newInvoice;
   };
@@ -334,5 +346,7 @@ export default function InvoicesPage() {
     </div>
   );
 }
+
+    
 
     
