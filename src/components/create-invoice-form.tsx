@@ -21,15 +21,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { CalendarIcon, Trash2, Eye, Printer, Share2 } from 'lucide-react';
+import { CalendarIcon, Trash2, Eye, Printer, Share2, ScanLine } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Invoice, Product } from '@/lib/types';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Textarea } from './ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
 import { cn } from '@/lib/utils';
 import { format, parse } from 'date-fns';
+import { BrowserMultiFormatReader } from '@zxing/library';
 
 const formSchema = z.object({
   customerName: z.string().min(1, 'Customer name is required'),
@@ -69,6 +70,9 @@ export function CreateInvoiceForm({
 }: CreateInvoiceFormProps) {
   const { toast } = useToast();
   const [productSuggestions, setProductSuggestions] = useState<Product[][]>([]);
+  const [isScanning, setIsScanning] = useState<number | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const codeReader = new BrowserMultiFormatReader();
 
   const getDefaultValues = () => {
     if (initialData) {
@@ -178,6 +182,49 @@ export function CreateInvoiceForm({
         toast({ variant: 'destructive', title: 'Invalid Form', description: 'Please fill all required fields.' });
       }
   }
+
+  const startScanning = async (index: number) => {
+    setIsScanning(index);
+    try {
+      if (videoRef.current) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        videoRef.current.srcObject = stream;
+        
+        await codeReader.decodeFromVideoDevice(undefined, videoRef.current, (result, err) => {
+          if (result) {
+            const scannedText = result.getText();
+            form.setValue(`items.${index}.description`, scannedText);
+            
+            const product = products.find(p => p.name.toLowerCase() === scannedText.toLowerCase());
+            if (product) {
+              form.setValue(`items.${index}.price`, product.salePrice);
+            }
+            
+            toast({ title: "স্ক্যান সম্পন্ন!", description: `Product: ${scannedText}` });
+            stopScanning();
+          }
+          if (err) {
+            // This is mostly for 'NotFoundException' which fires continuously, so we don't show an error for it.
+            // console.error(err);
+          }
+        });
+      }
+    } catch (err) {
+      console.error("Camera access error:", err);
+      toast({ variant: "destructive", title: "Camera Error", description: "Could not access the camera." });
+      setIsScanning(null);
+    }
+  };
+
+  const stopScanning = () => {
+    codeReader.reset();
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setIsScanning(null);
+  };
 
   return (
     <Form {...form}>
@@ -291,6 +338,12 @@ export function CreateInvoiceForm({
         
         <div>
           <FormLabel>Items</FormLabel>
+          {isScanning !== null && (
+            <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex flex-col items-center justify-center">
+              <video ref={videoRef} className="w-full max-w-md h-auto rounded-lg" playsInline />
+              <Button onClick={stopScanning} className="mt-4">Cancel Scan</Button>
+            </div>
+          )}
           <div className="space-y-3">
             {form.watch('items').map((item, index) => (
               <div key={index} className="relative p-3 border rounded-lg space-y-2">
@@ -301,9 +354,14 @@ export function CreateInvoiceForm({
                         render={({ field }) => (
                             <FormItem className="sm:col-span-1">
                                 {index === 0 && <FormLabel className="hidden sm:inline-block">Description</FormLabel>}
+                                <div className="relative">
                                 <FormControl>
-                                    <Textarea placeholder="Item description" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10"/>
+                                    <Textarea placeholder="Item description or scan barcode" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10 pr-10"/>
                                 </FormControl>
+                                <Button type="button" size="icon" variant="ghost" className="absolute top-1/2 right-1 -translate-y-1/2 h-8 w-8" onClick={() => startScanning(index)}>
+                                    <ScanLine className="h-4 w-4" />
+                                </Button>
+                                </div>
                                 {productSuggestions[index] && productSuggestions[index].length > 0 && (
                                   <div className="absolute z-10 w-full bg-background border border-muted rounded-md shadow-lg mt-1">
                                       {productSuggestions[index].map(p => (
@@ -393,5 +451,3 @@ export function CreateInvoiceForm({
     </Form>
   );
 }
-
-    
