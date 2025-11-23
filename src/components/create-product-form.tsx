@@ -16,9 +16,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/lib/types';
+import { useRef, useState } from 'react';
+import { BrowserMultiFormatReader } from '@zxing/library';
+import { ScanLine } from 'lucide-react';
 
 const formSchema = z.object({
   name: z.string().min(1, 'Product name is required'),
+  barcode: z.string().optional(),
   stock: z.coerce.number().min(0, 'Stock cannot be negative'),
   purchasePrice: z.coerce.number().min(0, 'Purchase price cannot be negative'),
   salePrice: z.coerce.number().min(0, 'Sale price cannot be negative'),
@@ -35,11 +39,15 @@ type CreateProductFormProps = {
 
 export function CreateProductForm({ onSuccess, onClose, initialData }: CreateProductFormProps) {
   const { toast } = useToast();
+  const [isScanning, setIsScanning] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const codeReader = new BrowserMultiFormatReader();
 
   const form = useForm<CreateProductFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: initialData || {
       name: '',
+      barcode: '',
       stock: 0,
       purchasePrice: 0,
       salePrice: 0,
@@ -56,86 +64,148 @@ export function CreateProductForm({ onSuccess, onClose, initialData }: CreatePro
     onClose();
   };
 
-  return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Product Name</FormLabel>
-              <FormControl>
-                <Input placeholder="Enter product name" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="stock"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Stock Quantity</FormLabel>
-                <FormControl>
-                  <Input type="number" placeholder="Enter stock quantity" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-           <FormField
-            control={form.control}
-            name="purchasePrice"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Purchase Price</FormLabel>
-                <FormControl>
-                  <Input type="number" placeholder="Enter purchase price" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-           <FormField
-            control={form.control}
-            name="salePrice"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Sale Price</FormLabel>
-                <FormControl>
-                  <Input type="number" placeholder="Enter sale price" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="discount"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Discount (%)</FormLabel>
-                <FormControl>
-                  <Input type="number" placeholder="Enter discount percentage" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+  const startScanning = async () => {
+    setIsScanning(true);
+    try {
+      if (videoRef.current) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        videoRef.current.srcObject = stream;
+        
+        await codeReader.decodeFromVideoDevice(undefined, videoRef.current, (result, err) => {
+          if (result) {
+            const scannedText = result.getText();
+            form.setValue(`barcode`, scannedText);
+            toast({ title: "স্ক্যান সম্পন্ন!", description: `Barcode: ${scannedText}` });
+            stopScanning();
+          }
+          if (err) {
+            // This is mostly for 'NotFoundException' which fires continuously, so we don't show an error for it.
+          }
+        });
+      }
+    } catch (err) {
+      console.error("Camera access error:", err);
+      toast({ variant: "destructive", title: "Camera Error", description: "Could not access the camera." });
+      setIsScanning(false);
+    }
+  };
 
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit">{initialData ? 'Update Product' : 'Add Product'}</Button>
+  const stopScanning = () => {
+    codeReader.reset();
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setIsScanning(false);
+  };
+
+  return (
+    <>
+      {isScanning && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex flex-col items-center justify-center">
+          <video ref={videoRef} className="w-full max-w-md h-auto rounded-lg" playsInline />
+          <Button onClick={stopScanning} className="mt-4">Cancel Scan</Button>
         </div>
-      </form>
-    </Form>
+      )}
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Product Name</FormLabel>
+                <FormControl>
+                  <Input placeholder="Enter product name" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="barcode"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Barcode (Optional)</FormLabel>
+                <div className="relative">
+                  <FormControl>
+                    <Input placeholder="Scan or enter barcode" {...field} />
+                  </FormControl>
+                  <Button type="button" size="icon" variant="ghost" className="absolute top-1/2 right-1 -translate-y-1/2 h-8 w-8" onClick={startScanning}>
+                    <ScanLine className="h-4 w-4" />
+                  </Button>
+                </div>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="stock"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Stock Quantity</FormLabel>
+                  <FormControl>
+                    <Input type="number" placeholder="Enter stock quantity" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="purchasePrice"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Purchase Price</FormLabel>
+                  <FormControl>
+                    <Input type="number" placeholder="Enter purchase price" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="salePrice"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Sale Price</FormLabel>
+                  <FormControl>
+                    <Input type="number" placeholder="Enter sale price" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="discount"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Discount (%)</FormLabel>
+                  <FormControl>
+                    <Input type="number" placeholder="Enter discount percentage" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit">{initialData ? 'Update Product' : 'Add Product'}</Button>
+          </div>
+        </form>
+      </Form>
+    </>
   );
 }

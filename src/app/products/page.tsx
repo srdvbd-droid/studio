@@ -103,6 +103,7 @@ export default function ProductsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Product Name</TableHead>
+                <TableHead>Barcode</TableHead>
                 <TableHead className="text-center">Stock</TableHead>
                 <TableHead className="text-right">Purchase Price</TableHead>
                 <TableHead className="text-right">Sale Price</TableHead>
@@ -116,6 +117,7 @@ export default function ProductsPage() {
               {products.map((product) => (
                 <TableRow key={product.id}>
                   <TableCell className="font-medium">{product.name}</TableCell>
+                  <TableCell>{product.barcode || '-'}</TableCell>
                   <TableCell className="text-center">{product.stock}</TableCell>
                   <TableCell className="text-right">৳{product.purchasePrice.toFixed(2)}</TableCell>
                   <TableCell className="text-right">৳{product.salePrice.toFixed(2)}</TableCell>

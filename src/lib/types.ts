@@ -54,6 +54,7 @@ export type Transaction = {
 export type Product = {
   id: string;
   name: string;
+  barcode?: string;
   stock: number;
   purchasePrice: number;
   salePrice: number;
