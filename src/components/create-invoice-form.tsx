@@ -30,7 +30,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
 import { cn } from '@/lib/utils';
 import { format, parse } from 'date-fns';
-import { BrowserMultiFormatReader } from '@zxing/library';
+import { BrowserMultiFormatReader, NotFoundException } from '@zxing/library';
 
 const formSchema = z.object({
   customerName: z.string().min(1, 'Customer name is required'),
@@ -72,7 +72,7 @@ export function CreateInvoiceForm({
   const [productSuggestions, setProductSuggestions] = useState<Product[][]>([]);
   const [isScanning, setIsScanning] = useState<number | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const codeReader = new BrowserMultiFormatReader();
+  const codeReaderRef = useRef(new BrowserMultiFormatReader());
 
   const getDefaultValues = () => {
     if (initialData) {
@@ -113,7 +113,10 @@ export function CreateInvoiceForm({
     
     const newSuggestions = itemsWatch.map(item => {
       if (item.description) {
-        return products.filter(p => p.name.toLowerCase().includes(item.description.toLowerCase()));
+        return products.filter(p => 
+            p.name.toLowerCase().includes(item.description.toLowerCase()) || 
+            (p.barcode && p.barcode.toLowerCase().includes(item.description.toLowerCase()))
+        );
       }
       return [];
     });
@@ -142,7 +145,7 @@ export function CreateInvoiceForm({
 
   const removeItem = (index: number) => {
     const items = form.getValues('items');
-    form.setValue('items', items.filter((_, i) => i !== index));
+    form.setValue('items', items.filter((_, i) => i !== index), { shouldDirty: true });
   };
   
   const getInvoiceData = (values: CreateInvoiceFormValues): OmitInvoice => {
@@ -182,42 +185,9 @@ export function CreateInvoiceForm({
         toast({ variant: 'destructive', title: 'Invalid Form', description: 'Please fill all required fields.' });
       }
   }
-
-  const startScanning = async (index: number) => {
-    setIsScanning(index);
-    try {
-      if (videoRef.current) {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-        videoRef.current.srcObject = stream;
-        
-        await codeReader.decodeFromVideoDevice(undefined, videoRef.current, (result, err) => {
-          if (result) {
-            const scannedText = result.getText();
-            form.setValue(`items.${index}.description`, scannedText);
-            
-            const product = products.find(p => p.name.toLowerCase() === scannedText.toLowerCase());
-            if (product) {
-              form.setValue(`items.${index}.price`, product.salePrice);
-            }
-            
-            toast({ title: "স্ক্যান সম্পন্ন!", description: `Product: ${scannedText}` });
-            stopScanning();
-          }
-          if (err) {
-            // This is mostly for 'NotFoundException' which fires continuously, so we don't show an error for it.
-            // console.error(err);
-          }
-        });
-      }
-    } catch (err) {
-      console.error("Camera access error:", err);
-      toast({ variant: "destructive", title: "Camera Error", description: "Could not access the camera." });
-      setIsScanning(null);
-    }
-  };
-
+  
   const stopScanning = () => {
-    codeReader.reset();
+    codeReaderRef.current.reset();
     if (videoRef.current && videoRef.current.srcObject) {
       const stream = videoRef.current.srcObject as MediaStream;
       stream.getTracks().forEach(track => track.stop());
@@ -225,6 +195,54 @@ export function CreateInvoiceForm({
     }
     setIsScanning(null);
   };
+
+
+  const startScanning = async (index: number) => {
+    setIsScanning(index);
+    try {
+        const videoElement = videoRef.current;
+        if (!videoElement) return;
+
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        videoElement.srcObject = stream;
+        videoElement.style.display = 'block';
+
+        codeReaderRef.current.decodeFromStream(stream, videoElement, (result, error) => {
+            if (result) {
+                const scannedText = result.getText();
+                const product = products.find(p => p.barcode === scannedText);
+
+                if (product) {
+                    form.setValue(`items.${index}.description`, product.name);
+                    form.setValue(`items.${index}.price`, product.salePrice);
+                    toast({ title: "স্ক্যান সম্পন্ন!", description: `Product: ${product.name}` });
+                } else {
+                    form.setValue(`items.${index}.description`, scannedText);
+                     toast({ title: "বারকোড স্ক্যান হয়েছে", description: `Code: ${scannedText}. Product not found, please enter price manually.` });
+                }
+                
+                handleItemChange();
+                stopScanning();
+            }
+            if (error && !(error instanceof NotFoundException)) {
+                console.error('Decode error:', error);
+                toast({ variant: "destructive", title: "Scan Error", description: "Could not decode barcode." });
+                stopScanning();
+            }
+        });
+    } catch (err) {
+        console.error("Camera access error:", err);
+        toast({ variant: "destructive", title: "Camera Error", description: "Could not access the camera. Please check permissions." });
+        setIsScanning(null);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      stopScanning();
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <Form {...form}>
@@ -339,7 +357,7 @@ export function CreateInvoiceForm({
         <div>
           <FormLabel>Items</FormLabel>
           {isScanning !== null && (
-            <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex flex-col items-center justify-center">
+            <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex flex-col items-center justify-center p-4">
               <video ref={videoRef} className="w-full max-w-md h-auto rounded-lg" playsInline />
               <Button onClick={stopScanning} className="mt-4">Cancel Scan</Button>
             </div>

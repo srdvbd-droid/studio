@@ -16,8 +16,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/lib/types';
-import { useRef, useState } from 'react';
-import { BrowserMultiFormatReader } from '@zxing/library';
+import { useEffect, useRef, useState } from 'react';
+import { BrowserMultiFormatReader, NotFoundException } from '@zxing/library';
 import { ScanLine } from 'lucide-react';
 
 const formSchema = z.object({
@@ -41,7 +41,7 @@ export function CreateProductForm({ onSuccess, onClose, initialData }: CreatePro
   const { toast } = useToast();
   const [isScanning, setIsScanning] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const codeReader = new BrowserMultiFormatReader();
+  const codeReaderRef = useRef(new BrowserMultiFormatReader());
 
   const form = useForm<CreateProductFormValues>({
     resolver: zodResolver(formSchema),
@@ -64,46 +64,57 @@ export function CreateProductForm({ onSuccess, onClose, initialData }: CreatePro
     onClose();
   };
 
-  const startScanning = async () => {
-    setIsScanning(true);
-    try {
-      if (videoRef.current) {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-        videoRef.current.srcObject = stream;
-        
-        await codeReader.decodeFromVideoDevice(undefined, videoRef.current, (result, err) => {
-          if (result) {
-            const scannedText = result.getText();
-            form.setValue(`barcode`, scannedText);
-            toast({ title: "স্ক্যান সম্পন্ন!", description: `Barcode: ${scannedText}` });
-            stopScanning();
-          }
-          if (err) {
-            // This is mostly for 'NotFoundException' which fires continuously, so we don't show an error for it.
-          }
-        });
-      }
-    } catch (err) {
-      console.error("Camera access error:", err);
-      toast({ variant: "destructive", title: "Camera Error", description: "Could not access the camera." });
-      setIsScanning(false);
-    }
-  };
-
   const stopScanning = () => {
-    codeReader.reset();
+    codeReaderRef.current.reset();
     if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-      videoRef.current.srcObject = null;
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+        videoRef.current.srcObject = null;
     }
     setIsScanning(false);
   };
+  
+  const startScanning = async () => {
+      setIsScanning(true);
+      try {
+          const videoElement = videoRef.current;
+          if (!videoElement) return;
+
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          videoElement.srcObject = stream;
+          videoElement.style.display = 'block';
+
+          codeReaderRef.current.decodeFromStream(stream, videoElement, (result, error) => {
+              if (result) {
+                  const scannedText = result.getText();
+                  form.setValue('barcode', scannedText);
+                  toast({ title: 'স্ক্যান সম্পন্ন!', description: `Barcode: ${scannedText}` });
+                  stopScanning();
+              }
+              if (error && !(error instanceof NotFoundException)) {
+                  console.error('Decode error:', error);
+                  toast({ variant: 'destructive', title: 'Scan Error', description: 'Could not decode barcode.' });
+                  stopScanning();
+              }
+          });
+      } catch (err) {
+          console.error('Camera access error:', err);
+          toast({ variant: 'destructive', title: 'Camera Error', description: 'Could not access the camera. Please check permissions.' });
+          setIsScanning(false);
+      }
+  };
+
+  useEffect(() => {
+    return () => {
+      stopScanning();
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <>
       {isScanning && (
-        <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex flex-col items-center justify-center">
+        <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex flex-col items-center justify-center p-4">
           <video ref={videoRef} className="w-full max-w-md h-auto rounded-lg" playsInline />
           <Button onClick={stopScanning} className="mt-4">Cancel Scan</Button>
         </div>
