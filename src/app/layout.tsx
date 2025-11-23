@@ -36,6 +36,9 @@ export default function RootLayout({
             <div className="flex flex-col min-h-screen">
                 <MainHeader />
                 <main className="flex-1 p-4 sm:p-6">{children}</main>
+                <footer className="text-center p-4 text-xs text-muted-foreground">
+                  Developed by Abu Bakar Siddik | Mobile: 01774777100
+                </footer>
             </div>
             <Toaster />
             </FirebaseClientProvider>
