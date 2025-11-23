@@ -16,9 +16,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/lib/types';
-import { useEffect, useRef, useState } from 'react';
-import { BrowserMultiFormatReader, NotFoundException } from '@zxing/library';
+import { useState } from 'react';
 import { ScanLine } from 'lucide-react';
+import { BarcodeScannerDialog } from './barcode-scanner-dialog';
 
 const formSchema = z.object({
   name: z.string().min(1, 'Product name is required'),
@@ -39,9 +39,7 @@ type CreateProductFormProps = {
 
 export function CreateProductForm({ onSuccess, onClose, initialData }: CreateProductFormProps) {
   const { toast } = useToast();
-  const [isScanning, setIsScanning] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const codeReaderRef = useRef(new BrowserMultiFormatReader());
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const form = useForm<CreateProductFormValues>({
     resolver: zodResolver(formSchema),
@@ -63,58 +61,23 @@ export function CreateProductForm({ onSuccess, onClose, initialData }: CreatePro
     });
     onClose();
   };
-
-  const stopScanning = () => {
-    if (isScanning) {
-        codeReaderRef.current.reset();
-        setIsScanning(false);
-    }
-  };
   
-  const startScanning = async () => {
-      setIsScanning(true);
-      try {
-          const videoElement = videoRef.current;
-          if (!videoElement) return;
-
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-          videoElement.srcObject = stream;
-
-          codeReaderRef.current.decodeFromStream(stream, videoElement, (result, error) => {
-              if (result) {
-                  const scannedText = result.getText();
-                  form.setValue('barcode', scannedText);
-                  toast({ title: 'স্ক্যান সম্পন্ন!', description: `Barcode: ${scannedText}` });
-                  stopScanning();
-              }
-              if (error && !(error instanceof NotFoundException)) {
-                  console.error('Decode error:', error);
-                  toast({ variant: 'destructive', title: 'Scan Error', description: 'Could not decode barcode.' });
-                  stopScanning();
-              }
-          });
-      } catch (err) {
-          console.error('Camera access error:', err);
-          toast({ variant: 'destructive', title: 'Camera Error', description: 'Could not access the camera. Please check permissions.' });
-          setIsScanning(false);
-      }
+  const handleBarcodeScanned = (barcode: string) => {
+    form.setValue('barcode', barcode);
+    setIsScannerOpen(false);
+    toast({
+        title: 'স্ক্যান সম্পন্ন!',
+        description: `Barcode: ${barcode}`,
+    });
   };
-
-  useEffect(() => {
-    return () => {
-      stopScanning();
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   return (
     <>
-      {isScanning && (
-        <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex flex-col items-center justify-center p-4">
-          <video ref={videoRef} className="w-full max-w-md h-auto rounded-lg" playsInline autoPlay muted/>
-          <Button onClick={stopScanning} className="mt-4">Cancel Scan</Button>
-        </div>
-      )}
+      <BarcodeScannerDialog
+        open={isScannerOpen}
+        onOpenChange={setIsScannerOpen}
+        onScan={handleBarcodeScanned}
+      />
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <FormField
@@ -140,7 +103,7 @@ export function CreateProductForm({ onSuccess, onClose, initialData }: CreatePro
                   <FormControl>
                     <Input placeholder="Scan or enter barcode" {...field} />
                   </FormControl>
-                  <Button type="button" size="icon" variant="ghost" className="absolute top-1/2 right-1 -translate-y-1/2 h-8 w-8" onClick={startScanning}>
+                  <Button type="button" size="icon" variant="ghost" className="absolute top-1/2 right-1 -translate-y-1/2 h-8 w-8" onClick={() => setIsScannerOpen(true)}>
                     <ScanLine className="h-4 w-4" />
                   </Button>
                 </div>
@@ -216,5 +179,3 @@ export function CreateProductForm({ onSuccess, onClose, initialData }: CreatePro
     </>
   );
 }
-
-    

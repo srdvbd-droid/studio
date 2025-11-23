@@ -24,13 +24,13 @@ import {
 import { CalendarIcon, Trash2, Eye, Printer, Share2, ScanLine } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Invoice, Product } from '@/lib/types';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Textarea } from './ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
 import { cn } from '@/lib/utils';
 import { format, parse } from 'date-fns';
-import { BrowserMultiFormatReader, NotFoundException } from '@zxing/library';
+import { BarcodeScannerDialog } from './barcode-scanner-dialog';
 
 const formSchema = z.object({
   customerName: z.string().min(1, 'Customer name is required'),
@@ -70,9 +70,8 @@ export function CreateInvoiceForm({
 }: CreateInvoiceFormProps) {
   const { toast } = useToast();
   const [productSuggestions, setProductSuggestions] = useState<Product[][]>([]);
-  const [isScanning, setIsScanning] = useState<number | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const codeReaderRef = useRef(new BrowserMultiFormatReader());
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [scanningItemIndex, setScanningItemIndex] = useState<number | null>(null);
 
   const getDefaultValues = () => {
     if (initialData) {
@@ -145,7 +144,7 @@ export function CreateInvoiceForm({
 
   const removeItem = (index: number) => {
     const items = form.getValues('items');
-    form.setValue('items', items.filter((_, i) => i !== index), { shouldDirty: true });
+    form.setValue('items', items.filter((_, i) => i !== index), { shouldDirty: true, shouldValidate: true });
     setTotalAmount(calculateTotal());
   };
   
@@ -186,69 +185,39 @@ export function CreateInvoiceForm({
         toast({ variant: 'destructive', title: 'Invalid Form', description: 'Please fill all required fields.' });
       }
   }
-  
-  const stopScanning = () => {
-    if (isScanning !== null) {
-        codeReaderRef.current.reset();
-        setIsScanning(null);
+
+  const openScanner = (index: number) => {
+    setScanningItemIndex(index);
+    setIsScannerOpen(true);
+  }
+
+  const handleBarcodeScanned = (barcode: string) => {
+    setIsScannerOpen(false);
+    const product = products.find(p => p.barcode === barcode);
+    const index = scanningItemIndex;
+    
+    if (index !== null) {
+      if (product) {
+        form.setValue(`items.${index}.description`, product.name);
+        form.setValue(`items.${index}.price`, product.salePrice);
+        toast({ title: "স্ক্যান সম্পন্ন!", description: `Product: ${product.name}` });
+      } else {
+        form.setValue(`items.${index}.description`, barcode);
+        toast({ title: "বারকোড স্ক্যান হয়েছে", description: `Code: ${barcode}. Product not found, please enter price manually.` });
+      }
+      handleItemChange();
     }
   };
 
-  const startScanning = async (index: number) => {
-    setIsScanning(index);
-    try {
-        const videoElement = videoRef.current;
-        if (!videoElement) return;
-
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        videoElement.srcObject = stream;
-       
-        codeReaderRef.current.decodeFromStream(stream, videoElement, (result, error) => {
-            if (result) {
-                const scannedText = result.getText();
-                const product = products.find(p => p.barcode === scannedText);
-
-                if (product) {
-                    form.setValue(`items.${index}.description`, product.name);
-                    form.setValue(`items.${index}.price`, product.salePrice);
-                    toast({ title: "স্ক্যান সম্পন্ন!", description: `Product: ${product.name}` });
-                } else {
-                    form.setValue(`items.${index}.description`, scannedText);
-                     toast({ title: "বারকোড স্ক্যান হয়েছে", description: `Code: ${scannedText}. Product not found, please enter price manually.` });
-                }
-                
-                handleItemChange();
-                stopScanning();
-            }
-            if (error && !(error instanceof NotFoundException)) {
-                console.error('Decode error:', error);
-                toast({ variant: "destructive", title: "Scan Error", description: "Could not decode barcode." });
-                stopScanning();
-            }
-        });
-    } catch (err) {
-        console.error("Camera access error:", err);
-        toast({ variant: "destructive", title: "Camera Error", description: "Could not access the camera. Please check permissions." });
-        setIsScanning(null);
-    }
-  };
-
-  useEffect(() => {
-    return () => {
-      stopScanning();
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   return (
     <Form {...form}>
+       <BarcodeScannerDialog
+        open={isScannerOpen}
+        onOpenChange={setIsScannerOpen}
+        onScan={handleBarcodeScanned}
+      />
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        {isScanning !== null && (
-            <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex flex-col items-center justify-center p-4">
-              <video ref={videoRef} className="w-full max-w-md h-auto rounded-lg" playsInline autoPlay muted/>
-              <Button onClick={stopScanning} className="mt-4">Cancel Scan</Button>
-            </div>
-        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             control={form.control}
@@ -357,24 +326,27 @@ export function CreateInvoiceForm({
         </div>
         
         <div>
-          <FormLabel>Items</FormLabel>
+          <div className="flex justify-between items-center mb-2">
+            <FormLabel>Items</FormLabel>
+             <Button type="button" size="sm" variant="outline" onClick={() => openScanner(form.getValues('items').length)}>
+                <ScanLine className="mr-2 h-4 w-4" />
+                Scan Product
+            </Button>
+          </div>
           <div className="space-y-3">
             {form.watch('items').map((item, index) => (
               <div key={index} className="relative p-3 border rounded-lg space-y-2">
-                  <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr] gap-4 items-start">
+                  <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr] gap-2 items-start">
                     <FormField
                         control={form.control}
                         name={`items.${index}.description`}
                         render={({ field }) => (
                             <FormItem className="sm:col-span-1">
-                                {index === 0 && <FormLabel className="hidden sm:inline-block">Description</FormLabel>}
+                                {index === 0 && <FormLabel className="text-xs sm:hidden mb-1">Description</FormLabel>}
                                 <div className="relative">
                                 <FormControl>
-                                    <Textarea placeholder="Item description or scan barcode" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10 pr-10"/>
+                                    <Textarea placeholder="Item description" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10"/>
                                 </FormControl>
-                                <Button type="button" size="icon" variant="ghost" className="absolute top-1/2 right-1 -translate-y-1/2 h-8 w-8" onClick={() => startScanning(index)}>
-                                    <ScanLine className="h-4 w-4" />
-                                </Button>
                                 </div>
                                 {productSuggestions[index] && productSuggestions[index].length > 0 && (
                                   <div className="absolute z-10 w-full bg-background border border-muted rounded-md shadow-lg mt-1">
@@ -394,7 +366,7 @@ export function CreateInvoiceForm({
                         name={`items.${index}.quantity`}
                         render={({ field }) => (
                             <FormItem>
-                                {index === 0 && <FormLabel className="hidden sm:inline-block">Quantity</FormLabel>}
+                                {index === 0 && <FormLabel className="text-xs sm:hidden mb-1">Quantity</FormLabel>}
                                 <FormControl>
                                     <Input type="number" placeholder="Pcs" {...field} onBlur={handleItemChange} />
                                 </FormControl>
@@ -407,7 +379,7 @@ export function CreateInvoiceForm({
                         name={`items.${index}.price`}
                         render={({ field }) => (
                             <FormItem>
-                              {index === 0 && <FormLabel className="hidden sm:inline-block">Price</FormLabel>}
+                              {index === 0 && <FormLabel className="text-xs sm:hidden mb-1">Price</FormLabel>}
                               <div className="relative">
                                   <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">৳</span>
                                   <FormControl>
@@ -420,7 +392,7 @@ export function CreateInvoiceForm({
                     />
                   </div>
                   {form.getValues('items').length > 1 && (
-                      <Button type="button" variant="destructive" size="sm" onClick={() => removeItem(index)} className="absolute top-2 right-2">
+                      <Button type="button" variant="destructive" size="icon" onClick={() => removeItem(index)} className="absolute top-1 right-1 h-6 w-6">
                           <Trash2 className="h-3 w-3" />
                       </Button>
                   )}
@@ -465,5 +437,3 @@ export function CreateInvoiceForm({
     </Form>
   );
 }
-
-    
