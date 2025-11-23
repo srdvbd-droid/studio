@@ -19,6 +19,10 @@ const themes = [
   { name: 'ruby', color: 'hsl(350 85% 60%)' },
   { name: 'amber', color: 'hsl(45 95% 55%)' },
   { name: 'emerald', color: 'hsl(145 75% 45%)' },
+  { name: 'red', color: 'hsl(0 85% 60%)' },
+  { name: 'purple', color: 'hsl(260 85% 65%)' },
+  { name: 'rose', color: 'hsl(330 85% 60%)' },
+  { name: 'magenta', color: 'hsl(300 85% 60%)' },
 ];
 
 export default function SettingsPage() {
@@ -28,7 +32,7 @@ export default function SettingsPage() {
   useEffect(() => {
     setMounted(true);
   }, []);
-  
+
   const handleThemeChange = (newTheme: string) => {
     // Remove old theme classes
     document.body.classList.remove(...themes.map(t => `theme-${t.name}`));

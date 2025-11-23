@@ -94,6 +94,30 @@ body {
       --ring: 145 75% 45%;
       --chart-1: 145 76% 61%;
   }
+  .theme-red {
+    --primary: 0 85% 60%;
+    --primary-foreground: 0 20% 98%;
+    --ring: 0 85% 60%;
+    --chart-1: 0 76% 61%;
+  }
+  .theme-purple {
+    --primary: 260 85% 65%;
+    --primary-foreground: 260 20% 98%;
+    --ring: 260 85% 65%;
+    --chart-1: 260 76% 61%;
+  }
+  .theme-rose {
+    --primary: 330 85% 60%;
+    --primary-foreground: 330 20% 98%;
+    --ring: 330 85% 60%;
+    --chart-1: 330 76% 61%;
+  }
+  .theme-magenta {
+    --primary: 300 85% 60%;
+    --primary-foreground: 300 20% 98%;
+    --ring: 300 85% 60%;
+    --chart-1: 300 76% 61%;
+  }
 }
 
 @layer base {
