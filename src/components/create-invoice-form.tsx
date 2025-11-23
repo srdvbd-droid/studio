@@ -101,7 +101,7 @@ export function CreateInvoiceForm({
 
   const calculateTotal = () => {
     const items = form.getValues('items');
-    return items.reduce((acc, item) => acc + (item.quantity * (item.price || 0)), 0);
+    return items.reduce((acc, item) => acc + (item.quantity * (Number(item.price) || 0)), 0);
   };
   
   const [totalAmount, setTotalAmount] = useState(calculateTotal());
@@ -145,7 +145,8 @@ export function CreateInvoiceForm({
   const removeItem = (index: number) => {
     const items = form.getValues('items');
     form.setValue('items', items.filter((_, i) => i !== index), { shouldDirty: true, shouldValidate: true });
-    setTotalAmount(calculateTotal());
+    // This effect will recalculate total:
+    // setTotalAmount(calculateTotal()); 
   };
   
   const getInvoiceData = (values: CreateInvoiceFormValues): OmitInvoice => {
@@ -193,20 +194,36 @@ export function CreateInvoiceForm({
 
   const handleBarcodeScanned = (barcode: string) => {
     setIsScannerOpen(false);
-    const product = products.find(p => p.barcode === barcode);
     const index = scanningItemIndex;
-    
-    if (index !== null) {
-      if (product) {
-        form.setValue(`items.${index}.description`, product.name);
-        form.setValue(`items.${index}.price`, product.salePrice);
-        toast({ title: "স্ক্যান সম্পন্ন!", description: `Product: ${product.name}` });
-      } else {
-        form.setValue(`items.${index}.description`, barcode);
-        toast({ title: "বারকোড স্ক্যান হয়েছে", description: `Code: ${barcode}. Product not found, please enter price manually.` });
-      }
-      handleItemChange();
+    if (index === null) return;
+  
+    // 1. Try for an exact match first
+    let product = products.find(p => p.barcode === barcode);
+  
+    // 2. If no exact match, try for a partial match (first 10 chars)
+    if (!product && barcode.length >= 10) {
+      const partialBarcode = barcode.substring(0, 10);
+      product = products.find(p => p.barcode && p.barcode.startsWith(partialBarcode));
     }
+  
+    if (product) {
+      form.setValue(`items.${index}.description`, product.name);
+      form.setValue(`items.${index}.price`, product.salePrice);
+      toast({ title: "স্ক্যান সম্পন্ন!", description: `Product: ${product.name}` });
+    } else {
+      // If no product found, add a new item line if the current one is not empty
+      const items = form.getValues('items');
+      const currentItem = items[index];
+      if (currentItem && currentItem.description) {
+        // Current item is filled, add a new one for the scanned code
+        form.setValue('items', [...items, { description: barcode, quantity: 1, price: '' as any }]);
+      } else {
+        // Current item is empty, fill it
+        form.setValue(`items.${index}.description`, barcode);
+      }
+      toast({ title: "বারকোড স্ক্যান হয়েছে", description: `Code: ${barcode}. Product not found, please enter price manually.` });
+    }
+    handleItemChange();
   };
 
 
@@ -328,7 +345,7 @@ export function CreateInvoiceForm({
         <div>
           <div className="flex justify-between items-center mb-2">
             <FormLabel>Items</FormLabel>
-             <Button type="button" size="sm" variant="outline" onClick={() => openScanner(form.getValues('items').length)}>
+             <Button type="button" size="sm" variant="outline" onClick={() => openScanner(form.getValues('items').length-1)}>
                 <ScanLine className="mr-2 h-4 w-4" />
                 Scan Product
             </Button>
@@ -336,66 +353,70 @@ export function CreateInvoiceForm({
           <div className="space-y-3">
             {form.watch('items').map((item, index) => (
               <div key={index} className="relative p-3 border rounded-lg space-y-2">
-                  <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr] gap-2 items-start">
-                    <FormField
-                        control={form.control}
-                        name={`items.${index}.description`}
-                        render={({ field }) => (
-                            <FormItem className="sm:col-span-1">
-                                {index === 0 && <FormLabel className="text-xs sm:hidden mb-1">Description</FormLabel>}
-                                <div className="relative">
-                                <FormControl>
-                                    <Textarea placeholder="Item description" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10"/>
-                                </FormControl>
-                                </div>
-                                {productSuggestions[index] && productSuggestions[index].length > 0 && (
-                                  <div className="absolute z-10 w-full bg-background border border-muted rounded-md shadow-lg mt-1">
-                                      {productSuggestions[index].map(p => (
-                                          <div key={p.id} onClick={() => handleSuggestionClick(p, index)} className="p-2 cursor-pointer hover:bg-accent">
-                                              {p.name}
-                                          </div>
-                                      ))}
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] sm:grid-rows-1 gap-2 items-start">
+                    <div className='grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr] gap-2'>
+                        <FormField
+                            control={form.control}
+                            name={`items.${index}.description`}
+                            render={({ field }) => (
+                                <FormItem>
+                                    {index === 0 && <FormLabel className="text-xs sm:hidden mb-1">Description</FormLabel>}
+                                    <div className="relative">
+                                    <FormControl>
+                                        <Textarea placeholder="Item description" {...field} onBlur={() => setTimeout(() => setProductSuggestions(s => { const ns = [...s]; ns[index] = []; return ns; }), 200)} className="min-h-[40px] h-10"/>
+                                    </FormControl>
+                                    </div>
+                                    {productSuggestions[index] && productSuggestions[index].length > 0 && (
+                                      <div className="absolute z-10 w-full bg-background border border-muted rounded-md shadow-lg mt-1">
+                                          {productSuggestions[index].map(p => (
+                                              <div key={p.id} onClick={() => handleSuggestionClick(p, index)} className="p-2 cursor-pointer hover:bg-accent">
+                                                  {p.name}
+                                              </div>
+                                          ))}
+                                      </div>
+                                    )}
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name={`items.${index}.quantity`}
+                            render={({ field }) => (
+                                <FormItem>
+                                    {index === 0 && <FormLabel className="text-xs sm:hidden mb-1">Quantity</FormLabel>}
+                                    <FormControl>
+                                        <Input type="number" placeholder="Pcs" {...field} onBlur={handleItemChange} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name={`items.${index}.price`}
+                            render={({ field }) => (
+                                <FormItem>
+                                  {index === 0 && <FormLabel className="text-xs sm:hidden mb-1">Price</FormLabel>}
+                                  <div className="relative">
+                                      <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">৳</span>
+                                      <FormControl>
+                                          <Input type="number" placeholder="Price" className="pl-7" {...field} onBlur={handleItemChange}/>
+                                      </FormControl>
                                   </div>
-                                )}
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={form.control}
-                        name={`items.${index}.quantity`}
-                        render={({ field }) => (
-                            <FormItem>
-                                {index === 0 && <FormLabel className="text-xs sm:hidden mb-1">Quantity</FormLabel>}
-                                <FormControl>
-                                    <Input type="number" placeholder="Pcs" {...field} onBlur={handleItemChange} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={form.control}
-                        name={`items.${index}.price`}
-                        render={({ field }) => (
-                            <FormItem>
-                              {index === 0 && <FormLabel className="text-xs sm:hidden mb-1">Price</FormLabel>}
-                              <div className="relative">
-                                  <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">৳</span>
-                                  <FormControl>
-                                      <Input type="number" placeholder="Price" className="pl-7" {...field} onBlur={handleItemChange}/>
-                                  </FormControl>
-                              </div>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    </div>
+                     <div className="flex sm:flex-col gap-2 items-center justify-end sm:justify-start h-full">
+                         {form.getValues('items').length > 1 && (
+                            <Button type="button" variant="destructive" size="icon" onClick={() => removeItem(index)} className="h-8 w-8 sm:h-9 sm:w-9">
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                         )}
+                     </div>
                   </div>
-                  {form.getValues('items').length > 1 && (
-                      <Button type="button" variant="destructive" size="icon" onClick={() => removeItem(index)} className="absolute top-1 right-1 h-6 w-6">
-                          <Trash2 className="h-3 w-3" />
-                      </Button>
-                  )}
               </div>
             ))}
           </div>
