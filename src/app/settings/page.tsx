@@ -30,30 +30,19 @@ export default function SettingsPage() {
   }, []);
   
   const handleThemeChange = (newTheme: string) => {
+    // Remove old theme classes
     document.body.classList.remove(...themes.map(t => `theme-${t.name}`));
-    if (newTheme !== 'default') {
+    if (newTheme !== 'default' && newTheme !== 'light' && newTheme !== 'dark' && newTheme !== 'system') {
         document.body.classList.add(`theme-${newTheme}`);
     }
-    // We use the theme name for the class, but `setTheme` might be for light/dark mode.
-    // Let's assume we are just setting a class for color variations.
-    // If `next-themes` is used for light/dark, we should call `setTheme` with 'light' or 'dark'.
-    // For now, let's keep it simple and just manage the color theme class.
-    localStorage.setItem('color-theme', newTheme);
-    // Force a re-render to apply class changes if needed, though state should do it.
-    window.dispatchEvent(new Event('storage'));
-    
-    // We call setTheme to let next-themes know about the base theme (light/dark)
-    // Here we are only changing color schemes, so we'll just re-apply the current theme
-    // to make sure next-themes is happy.
-    const currentBaseTheme = theme === 'dark' ? 'dark' : 'light';
-    setTheme(currentBaseTheme);
+    setTheme(newTheme);
   };
   
   if (!mounted) {
     return null;
   }
 
-  const activeTheme = typeof window !== 'undefined' ? localStorage.getItem('color-theme') || 'default' : 'default';
+  const activeTheme = theme;
 
   return (
     <div className="flex flex-col gap-6">
