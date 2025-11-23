@@ -11,11 +11,11 @@ import {
 } from '@/components/ui/card';
 import { MonthlySummaryChart } from '@/components/charts/monthly-summary-chart';
 import { DollarSign, TrendingDown, TrendingUp, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Invoice, Repair, Customer } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DateRange } from 'react-day-picker';
-import { addDays, format, startOfMonth, endOfMonth, isWithinInterval, parse, parseISO } from 'date-fns';
+import { format, startOfMonth, endOfMonth, isWithinInterval, parse, parseISO, startOfDay, endOfDay } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { CalendarIcon } from 'lucide-react';
@@ -54,6 +54,7 @@ export default function ReportsPage() {
   const { data: customers } = useCollection<Customer>(customersCollectionRef);
 
   const [reportData, setReportData] = useState<ReportStats | null>(null);
+  const [activeTab, setActiveTab] = useState('monthly');
   const [date, setDate] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date()),
@@ -66,7 +67,6 @@ export default function ReportsPage() {
     }
 
     const filteredInvoices = invoices.filter(inv => {
-      // Assuming inv.invoiceDate is a string like "10/15/23, 12:00:00 AM"
       const invDate = parse(inv.invoiceDate, 'M/d/yy, h:mm:ss a', new Date());
       return inv.status === 'Paid' && isWithinInterval(invDate, { start: startDate, end: endDate });
     });
@@ -75,15 +75,23 @@ export default function ReportsPage() {
        const repairDate = parseISO(r.dateReceived);
        return isWithinInterval(repairDate, { start: startDate, end: endDate });
     });
-
-    const customerFirstInvoiceDate: Record<string, Date> = {};
-    [...invoices].sort((a,b) => parse(a.invoiceDate, 'M/d/yy, h:mm:ss a', new Date()).getTime() - parse(b.invoiceDate, 'M/d/yy, h:mm:ss a', new Date()).getTime()).forEach(invoice => {
-        if (!customerFirstInvoiceDate[invoice.customerPhone]) {
-            customerFirstInvoiceDate[invoice.customerPhone] = parse(invoice.invoiceDate, 'M/d/yy, h:mm:ss a', new Date());
+    
+    // Create a map to track the first invoice date for each customer phone number
+    const customerFirstInvoiceDate = new Map<string, Date>();
+    const sortedInvoices = [...invoices].sort((a,b) => parse(a.invoiceDate, 'M/d/yy, h:mm:ss a', new Date()).getTime() - parse(b.invoiceDate, 'M/d/yy, h:mm:ss a', new Date()).getTime());
+    
+    for (const invoice of sortedInvoices) {
+      if (!customerFirstInvoiceDate.has(invoice.customerPhone)) {
+        customerFirstInvoiceDate.set(invoice.customerPhone, parse(invoice.invoiceDate, 'M/d/yy, h:mm:ss a', new Date()));
+      }
+    }
+    
+    let newCustomersCount = 0;
+    for (const firstDate of customerFirstInvoiceDate.values()) {
+        if (isWithinInterval(firstDate, { start: startDate, end: endDate })) {
+            newCustomersCount++;
         }
-    });
-
-    const newCustomers = Object.values(customerFirstInvoiceDate).filter(d => isWithinInterval(d, { start: startDate, end: endDate })).length;
+    }
 
     const totalIncome = filteredInvoices.reduce((acc, item) => acc + item.totalAmount, 0);
     const totalExpenses = filteredRepairs.reduce((acc, item) => acc + item.repairCost, 0);
@@ -94,16 +102,16 @@ export default function ReportsPage() {
         { month: 'Report', income: totalIncome, expenses: totalExpenses }
     ];
 
-    setReportData({ totalIncome, totalExpenses, netProfit, newCustomers, totalCustomers, chartData });
+    setReportData({ totalIncome, totalExpenses, netProfit, newCustomers: newCustomersCount, totalCustomers, chartData });
   };
   
-  const handleTabChange = (value: string) => {
+  useEffect(() => {
     let fromDate, toDate;
     const today = new Date();
-    switch(value) {
+    switch(activeTab) {
       case 'daily':
-        fromDate = today;
-        toDate = today;
+        fromDate = startOfDay(today);
+        toDate = endOfDay(today);
         break;
       case 'monthly':
         fromDate = startOfMonth(today);
@@ -111,47 +119,40 @@ export default function ReportsPage() {
         break;
       case 'custom':
         if(date?.from && date?.to) {
-          fromDate = date.from;
-          toDate = date.to;
+          fromDate = startOfDay(date.from);
+          toDate = endOfDay(date.to);
         }
         break;
       default:
         return;
     }
     if(fromDate && toDate) {
-      generateReport(fromDate, toDate);
-    }
-  }
-  
-  useEffect(() => {
-    if((invoices || repairs || customers)) {
-      const fromDate = date?.from || startOfMonth(new Date());
-      const toDate = date?.to || endOfMonth(new Date());
+      setDate({ from: fromDate, to: toDate });
       generateReport(fromDate, toDate);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invoices, repairs, customers]);
+  }, [activeTab, invoices, repairs, customers]);
 
   useEffect(() => {
-    if (date?.from && date?.to) {
-      generateReport(date.from, date.to);
+    if (activeTab === 'custom' && date?.from && date?.to) {
+      generateReport(startOfDay(date.from), endOfDay(date.to));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date]);
+  }, [date, activeTab]);
 
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Reports" />
       
-      <Tabs defaultValue="monthly" className="w-full" onValueChange={handleTabChange}>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <div className="flex flex-wrap items-center gap-4">
           <TabsList>
             <TabsTrigger value="daily">Daily</TabsTrigger>
             <TabsTrigger value="monthly">Monthly</TabsTrigger>
             <TabsTrigger value="custom">Custom Range</TabsTrigger>
           </TabsList>
-           <TabsContent value="custom" className="mt-0">
+           {activeTab === 'custom' && (
              <Popover>
               <PopoverTrigger asChild>
                 <Button
@@ -188,12 +189,13 @@ export default function ReportsPage() {
                 />
               </PopoverContent>
             </Popover>
-          </TabsContent>
+          )}
         </div>
 
+        <div className='mt-4'>
         {reportData ? (
         <>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5 mt-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Total Income</CardTitle>
@@ -246,7 +248,7 @@ export default function ReportsPage() {
             </Card>
           </div>
 
-          <Card>
+          <Card className='mt-4'>
             <CardHeader>
               <CardTitle>Performance Overview</CardTitle>
               <CardDescription>
@@ -259,12 +261,13 @@ export default function ReportsPage() {
           </Card>
         </>
         ) : (
-          <Card className="mt-4">
+          <Card>
             <CardContent className="pt-6">
               <p className="text-muted-foreground text-center">Loading report data...</p>
             </CardContent>
           </Card>
         )}
+        </div>
       </Tabs>
     </div>
   );

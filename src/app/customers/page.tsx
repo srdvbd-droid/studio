@@ -27,23 +27,72 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Download } from 'lucide-react';
 import { Customer } from '@/lib/types';
-import { useUser, useAuth, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
-import { collection, getFirestore, deleteDoc, doc } from 'firebase/firestore';
+import { useUser, useAuth, useCollection, useMemoFirebase, deleteDocumentNonBlocking, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
+import { collection, getFirestore, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader } from '@/components/loader';
 import Link from 'next/link';
+import { useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { CreateCustomerForm } from '@/components/create-customer-form';
+
 
 export default function CustomersPage() {
   const { user } = useUser();
   const auth = useAuth();
   const firestore = getFirestore(auth.app);
   const { toast } = useToast();
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
 
   const customersCollectionRef = useMemoFirebase(() => 
     user ? collection(firestore, `users/${user.uid}/customers`) : null
   , [user, firestore]);
   
   const { data: customers, isLoading } = useCollection<Customer>(customersCollectionRef);
+
+  const handleEdit = (customer: Customer) => {
+    setEditingCustomer(customer);
+    setIsFormOpen(true);
+  };
+
+  const handleOpenDialog = () => {
+    setEditingCustomer(null);
+    setIsFormOpen(true);
+  }
+
+  const handleCloseDialog = () => {
+    setEditingCustomer(null);
+    setIsFormOpen(false);
+  };
+
+  const handleFormSubmit = (customerData: Omit<Customer, 'id' | 'totalRepairs' | 'totalSpent' | 'avatarUrl'>) => {
+    if (!user || !customersCollectionRef) return;
+    if (editingCustomer) {
+      // Update existing customer
+      const customerDocRef = doc(firestore, `users/${user.uid}/customers`, editingCustomer.id);
+      const updatedData = { ...editingCustomer, ...customerData };
+      setDocumentNonBlocking(customerDocRef, updatedData, { merge: true });
+       toast({
+        title: 'Customer Updated',
+        description: 'The customer information has been updated.',
+      });
+    } else {
+      // Add new customer
+      const newCustomer = {
+        ...customerData,
+        totalRepairs: 0,
+        totalSpent: 0,
+        avatarUrl: `https://picsum.photos/seed/${(customers?.length || 0) + 1}/100/100`,
+      };
+      addDocumentNonBlocking(customersCollectionRef, newCustomer);
+      toast({
+        title: 'Customer Added',
+        description: 'The new customer has been added successfully.',
+      });
+    }
+    handleCloseDialog();
+  };
 
   const deleteCustomer = (id: string) => {
     if (!user) return;
@@ -80,10 +129,24 @@ export default function CustomersPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Customers">
-        <Button>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add Customer
-        </Button>
+        <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+          <DialogTrigger asChild>
+            <Button onClick={handleOpenDialog}>
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Add Customer
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{editingCustomer ? 'Edit Customer' : 'Add New Customer'}</DialogTitle>
+            </DialogHeader>
+            <CreateCustomerForm 
+              onSuccess={handleFormSubmit}
+              onClose={handleCloseDialog}
+              initialData={editingCustomer}
+            />
+          </DialogContent>
+        </Dialog>
       </PageHeader>
       <Card>
         <CardHeader>
@@ -135,11 +198,10 @@ export default function CustomersPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <Link href={`/customers/${customer.id}`}>
-                            <DropdownMenuItem>View Profile</DropdownMenuItem>
+                          <Link href={`/customers/${customer.id}`} passHref>
+                            <DropdownMenuItem asChild><a>View Profile</a></DropdownMenuItem>
                           </Link>
-                          <DropdownMenuItem>View Repairs</DropdownMenuItem>
-                          <DropdownMenuItem>Edit</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleEdit(customer)}>Edit</DropdownMenuItem>
                           <DropdownMenuItem 
                             className="text-destructive focus:text-destructive"
                             onClick={() => deleteCustomer(customer.id)}

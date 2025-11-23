@@ -105,7 +105,7 @@ export default function CustomerProfilePage() {
                                   customerInvoices.map((invoice) => (
                                       <TableRow key={invoice.id}>
                                           <TableCell>{invoice.invoiceNumber}</TableCell>
-                                          <TableCell>{invoice.invoiceDate}</TableCell>
+                                          <TableCell>{invoice.invoiceDate.split(',')[0]}</TableCell>
                                           <TableCell>
                                                <Badge variant="outline" className={cn("border", invoiceStatusStyles[invoice.status])}>
                                                   {invoice.status}

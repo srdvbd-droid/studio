@@ -8,7 +8,7 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
-import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Package, Eye } from 'lucide-react';
+import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Package, Eye, UserCog } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import InvoicesPage from './invoices/page';
 import RepairsPage from './repairs/page';
@@ -16,6 +16,7 @@ import CustomersPage from './customers/page';
 import ReportsPage from './reports/page';
 import ProductsPage from './products/page';
 import SettingsPage from './settings/page';
+import UsersPage from './admin/users/page';
 import {
   Tooltip,
   TooltipContent,
@@ -81,25 +82,8 @@ function DashboardComponent() {
 
   const isLoading = invoicesLoading || allInvoicesLoading || repairsLoading || allRepairsLoading || customersLoading || usersLoading;
 
-  if (isLoading && !isAdmin) {
+  if (isLoading && !userProfile) {
     return <Loader />;
-  }
-  
-  if (isAdmin) {
-    // Return a simplified view or admin-specific dashboard
-    return (
-        <div className="flex flex-col gap-6">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Admin Dashboard</CardTitle>
-                    <CardDescription>Welcome, Admin. Use the navigation to manage the application.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <p>User management and other admin controls are available in the respective sections.</p>
-                </CardContent>
-            </Card>
-        </div>
-    );
   }
 
   return (
@@ -157,7 +141,7 @@ function DashboardComponent() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+       {!isAdmin && <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="flex flex-col">
           <CardHeader>
             <CardTitle>Recent Invoices</CardTitle>
@@ -170,7 +154,7 @@ function DashboardComponent() {
                   <li key={invoice.id} className="flex justify-between items-center">
                     <div>
                       <p className="font-medium">{invoice.customerName} - {invoice.invoiceNumber}</p>
-                      <p className="text-sm text-muted-foreground">{invoice.invoiceDate}</p>
+                      <p className="text-sm text-muted-foreground">{invoice.invoiceDate.split(',')[0]}</p>
                     </div>
                     <div className="text-right">
                        <p className="font-medium">৳{invoice.totalAmount.toFixed(2)}</p>
@@ -214,7 +198,7 @@ function DashboardComponent() {
             )}
           </CardContent>
         </Card>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -222,7 +206,12 @@ function DashboardComponent() {
 
 export default function Page() {
   const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+  const firestore = getFirestore(auth.app);
   const router = useRouter();
+
+  const userDocRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
 
   const navItems = [
     { value: 'home', label: 'Home', icon: LayoutDashboard, color: 'bg-sky-500' },
@@ -231,10 +220,11 @@ export default function Page() {
     { value: 'customers', label: 'Customers', icon: Users, color: 'bg-blue-500' },
     { value: 'products', label: 'Products', icon: Package, color: 'bg-purple-500' },
     { value: 'reports', label: 'Reports', icon: BarChart3, color: 'bg-red-500' },
+    { value: 'users', label: 'Users', icon: UserCog, color: 'bg-slate-500', adminOnly: true },
     { value: 'settings', label: 'Settings', icon: Settings, color: 'bg-gray-500' },
   ];
   
-  if (isUserLoading) {
+  if (isUserLoading || isProfileLoading) {
     return <Loader />;
   }
   
@@ -243,12 +233,15 @@ export default function Page() {
     return <Loader />;
   }
 
+  const isAdmin = userProfile?.role === 'admin';
+  const filteredNavItems = navItems.filter(item => !item.adminOnly || isAdmin);
+
   return (
     <Tabs defaultValue="home" className="flex flex-col gap-6">
       <div className="flex items-center justify-center">
         <TooltipProvider>
           <TabsList className="h-auto p-2 gap-2 flex-wrap bg-transparent border-none rounded-full">
-            {navItems.map((item) => (
+            {filteredNavItems.map((item) => (
               <Tooltip key={item.value}>
                 <TooltipTrigger asChild>
                   <TabsTrigger value={item.value} className={cn("h-28 w-28 flex-col gap-2 rounded-full text-white data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-2", item.color)}>
@@ -282,11 +275,12 @@ export default function Page() {
       <TabsContent value="reports">
         <ReportsPage />
       </TabsContent>
+      {isAdmin && <TabsContent value="users">
+        <UsersPage />
+      </TabsContent>}
       <TabsContent value="settings">
         <SettingsPage />
       </TabsContent>
     </Tabs>
   );
 }
-
-    

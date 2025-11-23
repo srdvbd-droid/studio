@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/dialog';
 import { InvoicePreview } from '@/components/invoice-preview';
 import { Input } from '@/components/ui/input';
-import { useUser, useAuth, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { useUser, useAuth, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
 import { collection, getFirestore, addDoc, updateDoc, doc, runTransaction } from 'firebase/firestore';
 import { Loader } from '@/components/loader';
 import { useToast } from '@/hooks/use-toast';
@@ -97,7 +97,6 @@ export default function InvoicesPage() {
     
     const newInvoiceRef = await addDocumentNonBlocking(invoicesCollectionRef, newInvoice);
     
-    // The rest of the logic that's not a direct write can stay awaited
     await runTransaction(firestore, async (transaction) => {
         const customerQuery = collection(firestore, `users/${user.uid}/customers`);
         const q = await transaction.get(customerQuery);
@@ -152,7 +151,13 @@ export default function InvoicesPage() {
   };
   
   const handleUpdateInvoice = (updatedInvoiceData: Invoice) => {
-    // This needs to be implemented with Firestore update logic
+    if (!user || !editingInvoice) return;
+    const invoiceDocRef = doc(firestore, `users/${user.uid}/invoices`, editingInvoice.id);
+    setDocumentNonBlocking(invoiceDocRef, updatedInvoiceData, { merge: true });
+    toast({
+        title: 'Invoice Updated',
+        description: 'The invoice has been updated successfully.'
+    });
     setEditingInvoice(null);
     setIsEditDialogOpen(false);
   };
@@ -300,7 +305,7 @@ export default function InvoicesPage() {
                         {invoice.status}
                       </Badge>
                     </TableCell>
-                    <TableCell>{invoice.invoiceDate}</TableCell>
+                    <TableCell>{invoice.invoiceDate.split(',')[0]}</TableCell>
                     <TableCell>{invoice.deliveryDate}</TableCell>
                     <TableCell className="text-right">৳{invoice.totalAmount.toFixed(2)}</TableCell>
                     <TableCell className="text-right">
