@@ -41,7 +41,7 @@ import {
 import { InvoicePreview } from '@/components/invoice-preview';
 import { Input } from '@/components/ui/input';
 import { useUser, useAuth, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
-import { collection, getFirestore, addDoc, updateDoc, doc, runTransaction } from 'firebase/firestore';
+import { collection, getFirestore, addDoc, updateDoc, doc, runTransaction, getDocs, query as firestoreQuery } from 'firebase/firestore';
 import { Loader } from '@/components/loader';
 import { useToast } from '@/hooks/use-toast';
 
@@ -89,7 +89,7 @@ export default function InvoicesPage() {
   const handleAddInvoice = async (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
     if (!user || !invoicesCollectionRef) return null;
     
-    const invoiceNumber = `INV${(invoices?.length || 0 + 1).toString().padStart(3, '0')}`;
+    const invoiceNumber = `INV${((invoices?.length || 0) + 1).toString().padStart(3, '0')}`;
     const newInvoice: Omit<Invoice, 'id'> = {
       ...newInvoiceData,
       invoiceNumber,
@@ -97,12 +97,21 @@ export default function InvoicesPage() {
     
     const newInvoiceRef = await addDocumentNonBlocking(invoicesCollectionRef, newInvoice);
     
-    await runTransaction(firestore, async (transaction) => {
-        const customerQuery = collection(firestore, `users/${user.uid}/customers`);
-        const q = await transaction.get(customerQuery);
-        const existingCustomer = q.docs
-            .map(d => ({...d.data(), id: d.id}))
-            .find(c => c.phoneNumber === newInvoice.customerPhone);
+    try {
+      await runTransaction(firestore, async (transaction) => {
+        if (!user) throw new Error("User not authenticated for transaction.");
+        
+        // Fetch customers and products once
+        const customerQuery = firestoreQuery(collection(firestore, `users/${user.uid}/customers`));
+        const productQuery = firestoreQuery(collection(firestore, `users/${user.uid}/products`));
+        const customerDocs = await getDocs(customerQuery);
+        const productDocs = await getDocs(productQuery);
+
+        const allCustomers = customerDocs.docs.map(d => ({ ...d.data() as Customer, id: d.id }));
+        const allProducts = productDocs.docs.map(d => ({ ...d.data() as Product, id: d.id }));
+        
+        // Handle Customer Update/Creation
+        const existingCustomer = allCustomers.find(c => c.phoneNumber === newInvoice.customerPhone);
             
         if (existingCustomer) {
             const customerRef = doc(firestore, `users/${user.uid}/customers`, existingCustomer.id);
@@ -113,39 +122,49 @@ export default function InvoicesPage() {
         } else {
             const newCustomerRef = doc(collection(firestore, `users/${user.uid}/customers`));
             transaction.set(newCustomerRef, {
-                id: newCustomerRef.id,
                 firstName: newInvoice.customerName.split(' ')[0],
-                lastName: newInvoice.customerName.split(' ').slice(1).join(' '),
+                lastName: newInvoice.customerName.split(' ').slice(1).join(' ') || ' ',
                 phoneNumber: newInvoice.customerPhone,
                 address: newInvoice.customerAddress,
                 totalRepairs: 1,
                 totalSpent: newInvoice.totalAmount,
-                avatarUrl: `https://picsum.photos/seed/${q.size + 1}/100/100`,
+                avatarUrl: `https://picsum.photos/seed/${allCustomers.length + 1}/100/100`,
             });
         }
 
-        newInvoice.items.forEach(async (item) => {
-            const productQuery = collection(firestore, `users/${user.uid}/products`);
-            const productQ = await transaction.get(productQuery);
-            const existingProductDoc = productQ.docs.find(p => p.data().name.toLowerCase() === item.description.toLowerCase());
+        // Handle Product Stock Update/Creation
+        newInvoice.items.forEach((item) => {
+            const existingProduct = allProducts.find(p => p.name.toLowerCase() === item.description.toLowerCase());
 
-            if (existingProductDoc) {
-                const productRef = doc(firestore, `users/${user.uid}/products`, existingProductDoc.id);
+            if (existingProduct) {
+                const productRef = doc(firestore, `users/${user.uid}/products`, existingProduct.id);
                 transaction.update(productRef, {
-                    stock: existingProductDoc.data().stock - item.quantity
+                    stock: existingProduct.stock - item.quantity
                 });
             } else {
                 const newProductRef = doc(collection(firestore, `users/${user.uid}/products`));
                 transaction.set(newProductRef, {
-                    id: newProductRef.id,
                     name: item.description,
                     stock: -item.quantity,
-                    purchasePrice: 0,
+                    purchasePrice: 0, // Assuming 0 as it's not in the form
                     salePrice: item.price,
                 });
             }
         });
-    });
+      });
+    } catch (error) {
+        console.error("Transaction failed: ", error);
+        toast({
+            variant: 'destructive',
+            title: 'Transaction Failed',
+            description: 'Could not update customer and product information.'
+        });
+        // Optionally, delete the created invoice if the transaction fails
+        if (newInvoiceRef) {
+            deleteDocumentNonBlocking(doc(invoicesCollectionRef, newInvoiceRef.id));
+        }
+        return null;
+    }
     
     return { ...newInvoice, id: newInvoiceRef.id };
   };
@@ -212,6 +231,7 @@ export default function InvoicesPage() {
   };
 
   const downloadCSV = () => {
+    if (!filteredInvoices) return;
     const headers = ['Invoice #', 'Customer', 'Mobile Number', 'Status', 'Date', 'Delivery Date', 'Amount'];
     const csvRows = [
       headers.join(','),
@@ -382,3 +402,5 @@ export default function InvoicesPage() {
     </div>
   );
 }
+
+    
