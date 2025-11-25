@@ -296,6 +296,65 @@
         "discount": { "type": "number" }
       },
       "required": ["id", "name", "stock", "purchasePrice", "salePrice"]
+    },
+    "Chat": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Chat",
+      "description": "Represents a conversation between two or more users.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the chat, typically a composite of user IDs."
+        },
+        "participants": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Array of user UIDs who are part of the conversation."
+        },
+        "lastMessage": {
+          "type": "string",
+          "description": "The text of the last message sent in the chat."
+        },
+        "lastMessageTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of the last message."
+        },
+        "lastMessageSenderId": {
+          "type": "string",
+          "description": "UID of the user who sent the last message."
+        },
+        "participantProfiles": {
+            "type": "object",
+            "description": "Denormalized user profile info for display.",
+            "additionalProperties": {
+                "type": "object",
+                "properties": {
+                    "displayName": { "type": "string" },
+                    "email": { "type": "string" }
+                }
+            }
+        }
+      },
+      "required": ["id", "participants", "lastMessageTimestamp"]
+    },
+    "Message": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Message",
+      "description": "Represents a single message within a chat.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "text": { "type": "string", "description": "The content of the message." },
+        "senderId": { "type": "string", "description": "The UID of the user who sent the message." },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The server timestamp when the message was sent."
+        }
+      },
+      "required": ["id", "text", "senderId", "timestamp"]
     }
   },
   "auth": {
@@ -429,6 +488,29 @@
             }
           ]
         }
+      },
+      {
+        "path": "/conversations/{conversationId}",
+        "definition": {
+            "entityName": "Chat",
+            "schema": { "$ref": "#/backend/entities/Chat" },
+            "description": "Represents a chat conversation between users.",
+            "params": [
+                {"name": "conversationId", "description": "The unique ID of the conversation."}
+            ]
+        }
+      },
+      {
+          "path": "/conversations/{conversationId}/messages/{messageId}",
+          "definition": {
+              "entityName": "Message",
+              "schema": { "$ref": "#/backend/entities/Message" },
+              "description": "Stores individual messages within a conversation.",
+              "params": [
+                  {"name": "conversationId", "description": "The ID of the parent conversation."},
+                  {"name": "messageId", "description": "The unique ID of the message."}
+              ]
+          }
       }
     ],
     "reasoning": "The Firestore data structure is designed to support the core features of the Maa Telecom application, including invoice generation, daily accounting, monthly reporting, customer data storage, and repair information management. It follows the principles of Authorization Independence, Structural Segregation, and Access Modeling to ensure security, scalability, and debuggability.\n\n**Authorization Independence:**  Ownership is maintained via hierarchical paths (e.g., `/users/{userId}/customers/{customerId}`). For collaborative data (like public invoices), a top-level collection is used with an 'ownerId' field inside the document. For global roles, membership maps or dedicated collections are used.\n\n**Structural Segregation:**  Data with different access requirements are stored in separate collections. For instance, private customer data and repair records are stored in collections specific to a user. Public invoices are in their own top-level collection. User profile data is stored in a top-level `/users` collection for easy access.\n\n**Access Modeling:** Path-based ownership is used for private user data. The public `/invoices` collection allows all users to read, but write operations are secured by rules checking the 'ownerId' field.\n\n**QAPs (Rules are not Filters):** The segregation of data into appropriate collections (user-specific vs. public) enables secure list operations. Listing all customers for a given user is restricted to that user's private collection, while listing all invoices is allowed from the public collection."

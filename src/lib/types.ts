@@ -40,7 +40,20 @@ export type Invoice = {
   ownerId: string; // The UID of the user who created the invoice
   invoiceNumber: string;
   customerId: string;
-axport type Transaction = {
+  customerName: string; // denormalized for easy display
+  customerPhone: string; // denormalized for easy display
+  customerAddress: string; // denormalized for easy display
+  repairId?: string;
+  invoiceDate: string;
+  deliveryDate: string;
+  totalAmount: number;
+  status: InvoiceStatus;
+  items: InvoiceItem[];
+};
+
+export type TransactionType = 'Income' | 'Expense';
+
+export type Transaction = {
   id: string;
   transactionDate: string;
   description: string;
@@ -65,4 +78,20 @@ export type UserProfile = {
   phoneNumber?: string;
   address?: string;
   role: 'admin' | 'salesman';
+};
+
+export type Chat = {
+  id: string;
+  participants: string[];
+  lastMessage: string;
+  lastMessageTimestamp: any;
+  lastMessageSenderId: string;
+  participantProfiles: { [key: string]: Pick<UserProfile, 'displayName' | 'email'> };
+};
+
+export type Message = {
+  id: string;
+  text: string;
+  senderId: string;
+  timestamp: any;
 };

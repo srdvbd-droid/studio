@@ -8,7 +8,7 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
-import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Package, Eye, UserCog } from 'lucide-react';
+import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Package, Eye, UserCog, MessageCircle } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import InvoicesPage from './invoices/page';
 import RepairsPage from './repairs/page';
@@ -17,6 +17,7 @@ import ReportsPage from './reports/page';
 import ProductsPage from './products/page';
 import SettingsPage from './settings/page';
 import UsersPage from './admin/users/page';
+import ChatPage from './chat/page';
 import {
   Tooltip,
   TooltipContent,
@@ -223,8 +224,9 @@ export default function Page() {
   const navItems = [
     { value: 'home', label: 'Home', icon: LayoutDashboard, color: 'bg-sky-500' },
     { value: 'invoices', label: 'Invoices', icon: FileText, color: 'bg-emerald-500' },
+    { value: 'chat', label: 'Chat', icon: MessageCircle, color: 'bg-blue-500' },
     { value: 'repairs', label: 'Repairs', icon: Wrench, color: 'bg-orange-500' },
-    { value: 'customers', label: 'Customers', icon: Users, color: 'bg-blue-500' },
+    { value: 'customers', label: 'Customers', icon: Users, color: 'bg-indigo-500' },
     { value: 'products', label: 'Products', icon: Package, color: 'bg-purple-500' },
     { value: 'reports', label: 'Reports', icon: BarChart3, color: 'bg-red-500' },
     { value: 'users', label: 'Users', icon: UserCog, color: 'bg-slate-500', adminOnly: true },
@@ -236,7 +238,7 @@ export default function Page() {
   }
   
   if (!user) {
-    return <Loader />;
+    return null;
   }
 
   const isAdmin = userProfile?.role === 'admin';
@@ -268,6 +270,9 @@ export default function Page() {
       </TabsContent>
       <TabsContent value="invoices">
         <InvoicesPage />
+      </TabsContent>
+      <TabsContent value="chat">
+        <ChatPage />
       </TabsContent>
       <TabsContent value="repairs">
         <RepairsPage />

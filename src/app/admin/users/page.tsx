@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal } from 'lucide-react';
 import type { UserProfile } from '@/lib/types';
-import { useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { useAuth, useCollection, useMemoFirebase, useUser } from '@/firebase';
 import { collection, getFirestore } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader } from '@/components/loader';
@@ -33,11 +33,13 @@ import { updateUserProfile } from '@/lib/user-actions';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 
 export default function UsersPage() {
   const auth = useAuth();
   const firestore = getFirestore(auth.app);
   const { toast } = useToast();
+  const { user: currentUser } = useUser();
 
   const usersCollectionRef = useMemoFirebase(() => 
     collection(firestore, 'users')
@@ -108,13 +110,16 @@ export default function UsersPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <DropdownMenu>
+                      {user.id !== currentUser?.uid && <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <Link href={`/chat/${user.id}`} passHref>
+                            <DropdownMenuItem asChild><a>Chat</a></DropdownMenuItem>
+                          </Link>
                           <DropdownMenuItem onClick={() => handleRoleChange(user.id, 'admin')}>
                             Make Admin
                           </DropdownMenuItem>
@@ -122,7 +127,7 @@ export default function UsersPage() {
                             Make Salesman
                           </DropdownMenuItem>
                         </DropdownMenuContent>
-                      </DropdownMenu>
+                      </DropdownMenu>}
                     </TableCell>
                   </TableRow>
                 ))}

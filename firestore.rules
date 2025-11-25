@@ -3,10 +3,10 @@
  *
  * Core Philosophy:
  * The security model is a hybrid, combining strict user-ownership for private
- * business data (customers, repairs, products) with a public model for invoices
- * and role-based access for administrative functions. Regular users can only
- * access their own private data, while designated admins have broader permissions.
- * All authenticated users can view all invoices.
+ * business data (customers, repairs, products) with a public model for invoices,
+ * role-based access for administrative functions, and participant-based access for chats.
+ * Regular users can only access their own private data, while designated admins
+ * have broader permissions. All authenticated users can view all invoices.
  *
  * Data Structure:
  * - /users/{userId}: Contains public-facing user profile information.
@@ -19,6 +19,8 @@
  *   data, accessible only by administrators.
  * - /roles_admin/{userId}: A top-level collection that acts as an access control
  *   list for admin privileges.
+ * - /conversations/{conversationId}: Stores chat metadata, accessible only to participants.
+ * - /conversations/{conversationId}/messages/{messageId}: Stores chat messages.
  *
  * Key Security Decisions:
  * - User Data Isolation: A user can only ever read or write documents within their
@@ -26,6 +28,7 @@
  * - Public Invoices: All invoices are readable by any signed-in user to create a
  *   shared pool of information. Write access is restricted to the document owner or an admin.
  * - Admin-Only Global Data: The 'transactions' collection is strictly limited to admins.
+ * - Secure Chat: Users can only read/write to conversations they are a participant in.
  * - Secure Role Management: The 'roles_admin' collection is read-only for other
  *   admins and completely locked down for writes from the client-side.
  *
@@ -33,6 +36,7 @@
  * - The 'ownerId' field in each invoice document is used to check for ownership
  *   during write operations, requiring one extra read (`get()`) but enabling a
  *   public collection model.
+ * - The `participants` array in each conversation document is used to authorize access.
  * - The rules use a document's existence in `/roles_admin` to grant administrative
  *   privileges, a standard and performant pattern.
  *
@@ -79,6 +83,13 @@ service cloud.firestore {
      */
     function isAdmin() {
       return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+    
+    /**
+     * Checks if the user is a participant in the current conversation.
+     */
+    function isChatParticipant() {
+      return isSignedIn() && request.auth.uid in resource.data.participants;
     }
 
     /**
@@ -143,7 +154,7 @@ service cloud.firestore {
     }
 
     // --------------------------------------------------------------------
-    // Public & Administrative Rules
+    // Public, Chat & Administrative Rules
     // --------------------------------------------------------------------
     
     /**
@@ -189,6 +200,28 @@ service cloud.firestore {
       allow create: if false;
       allow update: if false;
       allow delete: if false;
+    }
+
+    /**
+     * @description Secures chat conversations. Users can only access chats
+     *              they are a part of.
+     * @path        /conversations/{conversationId}
+     */
+    match /conversations/{conversationId} {
+        allow read, write: if isSignedIn() && request.auth.uid in resource.data.participants;
+        allow create: if isSignedIn() && request.auth.uid in request.resource.data.participants;
+
+        /**
+         * @description Secures messages within a conversation. Only chat
+         *              participants can read or send messages.
+         * @path        /conversations/{conversationId}/messages/{messageId}
+         */
+        match /messages/{messageId} {
+            allow read, list: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+            allow create: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants
+                          && request.resource.data.senderId == request.auth.uid;
+            allow update, delete: if false;
+        }
     }
   }
 }
