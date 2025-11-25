@@ -56,23 +56,23 @@ function DashboardComponent() {
   const { data: allInvoices, isLoading: allInvoicesLoading } = useCollection<Invoice>(allInvoicesQuery);
 
   const repairsQuery = useMemoFirebase(() => 
-    user && !isAdmin ? query(collection(firestore, `users/${user.uid}/repairs`), orderBy('dateReceived', 'desc'), limit(5)) : null
-  , [user, firestore, isAdmin]);
+    user ? query(collection(firestore, `users/${user.uid}/repairs`), orderBy('dateReceived', 'desc'), limit(5)) : null
+  , [user, firestore]);
   const { data: recentRepairs, isLoading: repairsLoading } = useCollection<Repair>(repairsQuery);
 
   const allRepairsQuery = useMemoFirebase(() => 
-    user && !isAdmin ? collection(firestore, `users/${user.uid}/repairs`) : null
-  , [user, firestore, isAdmin]);
+    user ? collection(firestore, `users/${user.uid}/repairs`) : null
+  , [user, firestore]);
   const { data: allRepairs, isLoading: allRepairsLoading } = useCollection<Repair>(allRepairsQuery);
 
   const customersQuery = useMemoFirebase(() => 
-    user && !isAdmin ? collection(firestore, `users/${user.uid}/customers`) : null
-  , [user, firestore, isAdmin]);
+    user ? collection(firestore, `users/${user.uid}/customers`) : null
+  , [user, firestore]);
   const { data: customers, isLoading: customersLoading } = useCollection<Customer>(customersQuery);
 
   const allUsersCollectionRef = useMemoFirebase(() => 
-    user ? collection(firestore, `users`) : null
-  , [user, firestore]);
+    collection(firestore, `users`)
+  , [firestore]);
   const { data: allUsers, isLoading: usersLoading } = useCollection<UserProfile>(allUsersCollectionRef);
   
 
@@ -172,7 +172,7 @@ function DashboardComponent() {
             )}
           </CardContent>
         </Card>
-        {!isAdmin && <Card className="flex flex-col">
+        <Card className="flex flex-col">
           <CardHeader>
             <CardTitle>Recent Repairs</CardTitle>
              <CardDescription>Last 5 repairs logged.</CardDescription>
@@ -199,7 +199,7 @@ function DashboardComponent() {
               </p>
             )}
           </CardContent>
-        </Card>}
+        </Card>
       </div>
     </div>
   );
@@ -237,9 +237,11 @@ export default function Page() {
     return <Loader />;
   }
   
-  if (!user) {
-    return null;
-  }
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
 
   const isAdmin = userProfile?.role === 'admin';
   const filteredNavItems = navItems.filter(item => !item.adminOnly || isAdmin);

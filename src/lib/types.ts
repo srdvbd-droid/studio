@@ -86,7 +86,7 @@ export type Chat = {
   lastMessage: string;
   lastMessageTimestamp: any;
   lastMessageSenderId: string;
-  participantProfiles: { [key: string]: Pick<UserProfile, 'displayName' | 'email'> };
+  participantProfiles: { [key: string]: { displayName?: string | null; email?: string | null; } };
 };
 
 export type Message = {

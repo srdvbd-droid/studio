@@ -44,7 +44,7 @@ export default function ReportsPage() {
   const auth = useAuth();
   const firestore = getFirestore(auth.app);
   
-  const invoicesCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/invoices`) : null, [user, firestore]);
+  const invoicesCollectionRef = useMemoFirebase(() => collection(firestore, 'invoices'), [firestore]);
   const { data: invoices } = useCollection<Invoice>(invoicesCollectionRef);
 
   const repairsCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/repairs`) : null, [user, firestore]);
@@ -67,7 +67,7 @@ export default function ReportsPage() {
     }
 
     const filteredInvoices = invoices.filter(inv => {
-      const invDate = parse(inv.invoiceDate, 'M/d/yy, h:mm:ss a', new Date());
+      const invDate = parse(inv.invoiceDate, 'M/d/yyyy, h:mm:ss a', new Date());
       return inv.status === 'Paid' && isWithinInterval(invDate, { start: startDate, end: endDate });
     });
 
@@ -78,11 +78,11 @@ export default function ReportsPage() {
     
     // Create a map to track the first invoice date for each customer phone number
     const customerFirstInvoiceDate = new Map<string, Date>();
-    const sortedInvoices = [...invoices].sort((a,b) => parse(a.invoiceDate, 'M/d/yy, h:mm:ss a', new Date()).getTime() - parse(b.invoiceDate, 'M/d/yy, h:mm:ss a', new Date()).getTime());
+    const sortedInvoices = [...invoices].sort((a,b) => parse(a.invoiceDate, 'M/d/yyyy, h:mm:ss a', new Date()).getTime() - parse(b.invoiceDate, 'M/d/yyyy, h:mm:ss a', new Date()).getTime());
     
     for (const invoice of sortedInvoices) {
       if (!customerFirstInvoiceDate.has(invoice.customerPhone)) {
-        customerFirstInvoiceDate.set(invoice.customerPhone, parse(invoice.invoiceDate, 'M/d/yy, h:mm:ss a', new Date()));
+        customerFirstInvoiceDate.set(invoice.customerPhone, parse(invoice.invoiceDate, 'M/d/yyyy, h:mm:ss a', new Date()));
       }
     }
     

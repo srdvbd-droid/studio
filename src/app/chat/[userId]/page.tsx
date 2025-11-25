@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
 import {
@@ -44,7 +44,7 @@ export default function ConversationPage() {
   );
   const { data: otherUser, isLoading: isOtherUserLoading } = useDoc<UserProfile>(otherUserDocRef);
 
-  const conversationId = useMemo(
+  const conversationId = useMemoFirebase(
     () => (currentUser ? getConversationId(currentUser.uid, otherUserId) : null),
     [currentUser, otherUserId]
   );

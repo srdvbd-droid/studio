@@ -60,8 +60,8 @@ export default function InvoicesPage() {
   const invoicesCollectionRef = useMemoFirebase(() => collection(firestore, 'invoices'), [firestore]);
   const { data: invoices, isLoading: invoicesLoading } = useCollection<Invoice>(invoicesCollectionRef);
   
-  const customersCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/customers`) : null, [user, firestore]);
-  const { data: customers } = useCollection<Customer>(customersCollectionRef);
+  const customersCollectionRef = useMemoFirebase(() => collection(firestore, `users`), [firestore]);
+  const { data: usersWithCustomers } = useCollection<Customer>(customersCollectionRef);
   
   const productsCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/products`) : null, [user, firestore]);
   const { data: products } = useCollection<Product>(productsCollectionRef);

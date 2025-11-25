@@ -152,7 +152,7 @@ export function CreateInvoiceForm({
     const totalAmount = calculateTotal();
     return {
       ...values,
-      invoiceDate: initialData?.invoiceDate || new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short'}),
+      invoiceDate: initialData?.invoiceDate || new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short'}).replace(/\//g, '/'),
       deliveryDate: format(values.deliveryDate, 'PPP'),
       totalAmount,
       items: values.items.map(item => ({...item, price: Number(item.price)}))
