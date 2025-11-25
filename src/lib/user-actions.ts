@@ -1,17 +1,13 @@
 
 'use server';
 
-import { setDocumentNonBlocking } from '@/firebase';
-import { doc, getFirestore } from 'firebase/firestore';
+import { doc, getFirestore, setDoc } from 'firebase/firestore';
 import type { UserProfile } from './types';
-import { getAuth } from 'firebase/auth';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { firebaseConfig } from '@/firebase/config';
 
 type UserProfileUpdate = Partial<Omit<UserProfile, 'id' | 'email'>>;
 
-// This is a temporary solution to initialize firebase on the server.
-// In a real app, you would use the Firebase Admin SDK for server-side operations.
 function getFirebaseServer() {
     if (getApps().length === 0) {
         return initializeApp(firebaseConfig);
@@ -33,6 +29,7 @@ export async function updateUserProfile(userId: string, data: UserProfileUpdate)
 
 
   if (Object.keys(updateData).length > 0) {
-    setDocumentNonBlocking(userDocRef, updateData, { merge: true });
+    // Use server-side setDoc directly instead of client-side non-blocking one.
+    await setDoc(userDocRef, updateData, { merge: true });
   }
 }
