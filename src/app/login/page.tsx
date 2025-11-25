@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { doc, getFirestore, setDoc } from 'firebase/firestore';
 
 const ADMIN_EMAIL = 'admin@maatelecom.com';
 const ADMIN_PASSWORD = 'Admin12345!';
@@ -29,44 +30,61 @@ export default function LoginPage() {
   const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = getFirestore(auth.app);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
 
-    // Hardcoded admin check
     if (email === '01774777100' && password === '01774777100S') {
-        // This is a temporary, insecure way to handle admin login.
-        // For a real app, use Firebase Auth with custom claims.
-        // We simulate a login by using a dummy email for Firebase.
-        try {
-            await signInWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
+      try {
+        const userCredential = await signInWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
+        const user = userCredential.user;
+
+        // Ensure admin profile exists
+        const userDocRef = doc(firestore, 'users', user.uid);
+        await setDoc(userDocRef, {
+            id: user.uid,
+            displayName: 'Maa Telecom Admin',
+            email: ADMIN_EMAIL,
+            role: 'admin'
+        }, { merge: true });
+
+        router.push('/');
+      } catch (error: any) {
+        if (error.code === 'auth/user-not-found') {
+          try {
+            const userCredential = await createUserWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
+            const user = userCredential.user;
+            await updateProfile(user, { displayName: 'Maa Telecom Admin' });
+            
+            const userDocRef = doc(firestore, 'users', user.uid);
+            await setDoc(userDocRef, {
+                id: user.uid,
+                displayName: 'Maa Telecom Admin',
+                email: ADMIN_EMAIL,
+                role: 'admin'
+            });
+
             router.push('/');
-        } catch (error: any) {
-            // If the admin user doesn't exist, create it.
-            if (error.code === 'auth/user-not-found') {
-                try {
-                    const { createUserWithEmailAndPassword } = await import('firebase/auth');
-                    await createUserWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
-                    router.push('/');
-                } catch (creationError: any) {
-                     toast({
-                        variant: 'destructive',
-                        title: 'Admin Creation Error',
-                        description: creationError.message,
-                    });
-                }
-            } else {
-                toast({
-                    variant: 'destructive',
-                    title: 'Login Error',
-                    description: error.message,
-                });
-            }
-        } finally {
-            setIsLoading(false);
+          } catch (creationError: any) {
+            toast({
+              variant: 'destructive',
+              title: 'Admin Creation Error',
+              description: creationError.message,
+            });
+          }
+        } else {
+          toast({
+            variant: 'destructive',
+            title: 'Login Error',
+            description: error.message,
+          });
         }
-        return;
+      } finally {
+        setIsLoading(false);
+      }
+      return;
     }
 
 
