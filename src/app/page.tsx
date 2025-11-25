@@ -32,6 +32,7 @@ import { useUser, useAuth, useCollection, useMemoFirebase, useDoc } from '@/fire
 import { useRouter } from 'next/navigation';
 import { Loader } from '@/components/loader';
 import { collection, getFirestore, query, orderBy, limit, doc } from 'firebase/firestore';
+import { useEffect } from 'react';
 
 
 function DashboardComponent() {
@@ -213,6 +214,12 @@ export default function Page() {
   const userDocRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
 
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [user, isUserLoading, router]);
+
   const navItems = [
     { value: 'home', label: 'Home', icon: LayoutDashboard, color: 'bg-sky-500' },
     { value: 'invoices', label: 'Invoices', icon: FileText, color: 'bg-emerald-500' },
@@ -224,12 +231,7 @@ export default function Page() {
     { value: 'settings', label: 'Settings', icon: Settings, color: 'bg-gray-500' },
   ];
   
-  if (isUserLoading || isProfileLoading) {
-    return <Loader />;
-  }
-  
-  if (!user) {
-    router.push('/login');
+  if (isUserLoading || isProfileLoading || !user) {
     return <Loader />;
   }
 
