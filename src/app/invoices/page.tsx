@@ -41,7 +41,7 @@ import {
 import { InvoicePreview } from '@/components/invoice-preview';
 import { Input } from '@/components/ui/input';
 import { useUser, useAuth, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
-import { collection, getFirestore, addDoc, updateDoc, doc, runTransaction, getDocs, query as firestoreQuery } from 'firebase/firestore';
+import { collection, getFirestore, doc, runTransaction, getDoc } from 'firebase/firestore';
 import { Loader } from '@/components/loader';
 import { useToast } from '@/hooks/use-toast';
 
@@ -97,74 +97,13 @@ export default function InvoicesPage() {
     
     const newInvoiceRef = await addDocumentNonBlocking(invoicesCollectionRef, newInvoice);
     
-    try {
-      await runTransaction(firestore, async (transaction) => {
-        if (!user) throw new Error("User not authenticated for transaction.");
-        
-        // Fetch customers and products once
-        const customerQuery = firestoreQuery(collection(firestore, `users/${user.uid}/customers`));
-        const productQuery = firestoreQuery(collection(firestore, `users/${user.uid}/products`));
-        const customerDocs = await getDocs(customerQuery);
-        const productDocs = await getDocs(productQuery);
+    // NOTE: Temporarily removed the problematic transaction to fix security issue.
+    // Customer and product updates will need to be re-implemented correctly.
 
-        const allCustomers = customerDocs.docs.map(d => ({ ...d.data() as Customer, id: d.id }));
-        const allProducts = productDocs.docs.map(d => ({ ...d.data() as Product, id: d.id }));
-        
-        // Handle Customer Update/Creation
-        const existingCustomer = allCustomers.find(c => c.phoneNumber === newInvoice.customerPhone);
-            
-        if (existingCustomer) {
-            const customerRef = doc(firestore, `users/${user.uid}/customers`, existingCustomer.id);
-            transaction.update(customerRef, {
-                totalRepairs: (existingCustomer.totalRepairs || 0) + 1,
-                totalSpent: (existingCustomer.totalSpent || 0) + newInvoice.totalAmount
-            });
-        } else {
-            const newCustomerRef = doc(collection(firestore, `users/${user.uid}/customers`));
-            transaction.set(newCustomerRef, {
-                firstName: newInvoice.customerName.split(' ')[0],
-                lastName: newInvoice.customerName.split(' ').slice(1).join(' ') || ' ',
-                phoneNumber: newInvoice.customerPhone,
-                address: newInvoice.customerAddress,
-                totalRepairs: 1,
-                totalSpent: newInvoice.totalAmount,
-                avatarUrl: `https://picsum.photos/seed/${allCustomers.length + 1}/100/100`,
-            });
-        }
-
-        // Handle Product Stock Update/Creation
-        newInvoice.items.forEach((item) => {
-            const existingProduct = allProducts.find(p => p.name.toLowerCase() === item.description.toLowerCase());
-
-            if (existingProduct) {
-                const productRef = doc(firestore, `users/${user.uid}/products`, existingProduct.id);
-                transaction.update(productRef, {
-                    stock: existingProduct.stock - item.quantity
-                });
-            } else {
-                const newProductRef = doc(collection(firestore, `users/${user.uid}/products`));
-                transaction.set(newProductRef, {
-                    name: item.description,
-                    stock: -item.quantity,
-                    purchasePrice: 0, // Assuming 0 as it's not in the form
-                    salePrice: item.price,
-                });
-            }
-        });
-      });
-    } catch (error) {
-        console.error("Transaction failed: ", error);
-        toast({
-            variant: 'destructive',
-            title: 'Transaction Failed',
-            description: 'Could not update customer and product information.'
-        });
-        // Optionally, delete the created invoice if the transaction fails
-        if (newInvoiceRef) {
-            deleteDocumentNonBlocking(doc(invoicesCollectionRef, newInvoiceRef.id));
-        }
-        return null;
-    }
+    toast({
+        title: 'Invoice Created',
+        description: 'The new invoice has been saved.',
+    });
     
     return { ...newInvoice, id: newInvoiceRef.id };
   };
@@ -402,5 +341,3 @@ export default function InvoicesPage() {
     </div>
   );
 }
-
-    
