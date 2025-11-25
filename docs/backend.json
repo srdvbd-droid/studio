@@ -164,11 +164,15 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Invoice",
       "type": "object",
-      "description": "Represents an invoice for repair services or sales.",
+      "description": "Represents an invoice for repair services or sales. This is a public collection.",
       "properties": {
         "id": {
           "type": "string",
           "description": "Unique identifier for the invoice."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "The UID of the user who created this invoice."
         },
         "invoiceNumber": {
             "type": "string",
@@ -229,6 +233,7 @@
       },
       "required": [
         "id",
+        "ownerId",
         "invoiceNumber",
         "customerId",
         "customerName",
@@ -358,18 +363,14 @@
         }
       },
       {
-        "path": "/users/{userId}/invoices/{invoiceId}",
+        "path": "/invoices/{invoiceId}",
         "definition": {
           "entityName": "Invoice",
           "schema": {
             "$ref": "#/backend/entities/Invoice"
           },
-          "description": "Stores invoices specific to a user. Path-based ownership for security. Includes customerId and repairId to establish relationships.",
+          "description": "Public collection storing all invoices. Accessible by all authenticated users for reading, but write access is restricted.",
           "params": [
-            {
-              "name": "userId",
-              "description": "The ID of the user who owns the invoice."
-            },
             {
               "name": "invoiceId",
               "description": "The unique ID of the invoice."
@@ -430,6 +431,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to support the core features of the Maa Telecom application, including invoice generation, daily accounting, monthly reporting, customer data storage, and repair information management. It follows the principles of Authorization Independence, Structural Segregation, and Access Modeling to ensure security, scalability, and debuggability.\n\n**Authorization Independence:**  Ownership is maintained via hierarchical paths (e.g., `/users/{userId}/customers/{customerId}`).  For collaborative data or global roles, membership maps or dedicated collections are used, and data requiring authorization context from parent documents is denormalized into child documents.\n\n**Structural Segregation:**  Data with different access requirements are stored in separate collections. For instance, customer data and repair records are stored in collections specific to a user, enabling clear and concise security rules. User profile data is stored in a top-level `/users` collection for easy access.\n\n**Access Modeling:** Path-based ownership is used for private user data (customers, repairs, invoices). Collaborative data and global roles are handled using membership maps and dedicated collections.\n\n**QAPs (Rules are not Filters):** The segregation of data into user-specific collections enables secure list operations.  For example, listing all customers for a given user is restricted to that user's collection.\n\nThis structure allows for simple and robust security rules, enabling easy debugging and maintenance while ensuring data integrity and security."
+    "reasoning": "The Firestore data structure is designed to support the core features of the Maa Telecom application, including invoice generation, daily accounting, monthly reporting, customer data storage, and repair information management. It follows the principles of Authorization Independence, Structural Segregation, and Access Modeling to ensure security, scalability, and debuggability.\n\n**Authorization Independence:**  Ownership is maintained via hierarchical paths (e.g., `/users/{userId}/customers/{customerId}`). For collaborative data (like public invoices), a top-level collection is used with an 'ownerId' field inside the document. For global roles, membership maps or dedicated collections are used.\n\n**Structural Segregation:**  Data with different access requirements are stored in separate collections. For instance, private customer data and repair records are stored in collections specific to a user. Public invoices are in their own top-level collection. User profile data is stored in a top-level `/users` collection for easy access.\n\n**Access Modeling:** Path-based ownership is used for private user data. The public `/invoices` collection allows all users to read, but write operations are secured by rules checking the 'ownerId' field.\n\n**QAPs (Rules are not Filters):** The segregation of data into appropriate collections (user-specific vs. public) enables secure list operations. Listing all customers for a given user is restricted to that user's private collection, while listing all invoices is allowed from the public collection."
   }
 }

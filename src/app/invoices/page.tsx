@@ -41,7 +41,7 @@ import {
 import { InvoicePreview } from '@/components/invoice-preview';
 import { Input } from '@/components/ui/input';
 import { useUser, useAuth, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
-import { collection, getFirestore, doc, runTransaction, getDoc } from 'firebase/firestore';
+import { collection, getFirestore, doc, runTransaction, getDoc, getDocs } from 'firebase/firestore';
 import { Loader } from '@/components/loader';
 import { useToast } from '@/hooks/use-toast';
 
@@ -57,7 +57,7 @@ export default function InvoicesPage() {
   const firestore = getFirestore(auth.app);
   const { toast } = useToast();
   
-  const invoicesCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/invoices`) : null, [user, firestore]);
+  const invoicesCollectionRef = useMemoFirebase(() => collection(firestore, 'invoices'), [firestore]);
   const { data: invoices, isLoading: invoicesLoading } = useCollection<Invoice>(invoicesCollectionRef);
   
   const customersCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/customers`) : null, [user, firestore]);
@@ -86,31 +86,37 @@ export default function InvoicesPage() {
     );
   }, [invoices, searchTerm]);
 
-  const handleAddInvoice = async (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
+  const handleAddInvoice = async (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber' | 'ownerId'>) => {
     if (!user || !invoicesCollectionRef) return null;
-    
+
     const invoiceNumber = `INV${((invoices?.length || 0) + 1).toString().padStart(3, '0')}`;
     const newInvoice: Omit<Invoice, 'id'> = {
-      ...newInvoiceData,
-      invoiceNumber,
+        ...newInvoiceData,
+        invoiceNumber,
+        ownerId: user.uid,
     };
-    
-    const newInvoiceRef = await addDocumentNonBlocking(invoicesCollectionRef, newInvoice);
-    
-    // NOTE: Temporarily removed the problematic transaction to fix security issue.
-    // Customer and product updates will need to be re-implemented correctly.
 
-    toast({
-        title: 'Invoice Created',
-        description: 'The new invoice has been saved.',
-    });
-    
-    return { ...newInvoice, id: newInvoiceRef.id };
+    try {
+        const newDocRef = await addDocumentNonBlocking(invoicesCollectionRef, newInvoice);
+        toast({
+            title: 'Invoice Created',
+            description: 'The new invoice has been saved.',
+        });
+        return { ...newInvoice, id: newDocRef.id };
+    } catch (error) {
+        console.error("Error creating invoice:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to create invoice.'
+        });
+        return null;
+    }
   };
   
   const handleUpdateInvoice = (updatedInvoiceData: Invoice) => {
     if (!user || !editingInvoice) return;
-    const invoiceDocRef = doc(firestore, `users/${user.uid}/invoices`, editingInvoice.id);
+    const invoiceDocRef = doc(firestore, `invoices`, editingInvoice.id);
     setDocumentNonBlocking(invoiceDocRef, updatedInvoiceData, { merge: true });
     toast({
         title: 'Invoice Updated',
@@ -122,7 +128,7 @@ export default function InvoicesPage() {
 
   const deleteInvoice = (id: string) => {
     if (!user) return;
-    const invoiceDocRef = doc(firestore, `users/${user.uid}/invoices`, id);
+    const invoiceDocRef = doc(firestore, `invoices`, id);
     deleteDocumentNonBlocking(invoiceDocRef);
     toast({
       title: 'Invoice Deleted',
@@ -142,9 +148,10 @@ export default function InvoicesPage() {
     }, 100);
   };
   
-  const handlePreview = (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber' | 'totalAmount'> & {totalAmount: number}) => {
+  const handlePreview = (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber' | 'totalAmount' | 'ownerId'> & {totalAmount: number}) => {
     const tempInvoice: Invoice = {
       id: 'temp-id',
+      ownerId: user?.uid || 'temp-owner',
       invoiceNumber: 'PREVIEW',
       customerId: 'temp-customer',
       ...invoiceData,
@@ -152,7 +159,7 @@ export default function InvoicesPage() {
     setSelectedInvoice(tempInvoice);
   };
 
-  const handleActionAndSave = async (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>, action: 'print' | 'share') => {
+  const handleActionAndSave = async (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber' | 'ownerId'>, action: 'print' | 'share') => {
       const savedInvoice = await handleAddInvoice(invoiceData);
       
       if (savedInvoice) {

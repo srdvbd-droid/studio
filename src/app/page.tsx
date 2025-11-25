@@ -45,13 +45,13 @@ function DashboardComponent() {
   const isAdmin = userProfile?.role === 'admin';
   
   const invoicesQuery = useMemoFirebase(() => 
-    user && !isAdmin ? query(collection(firestore, `users/${user.uid}/invoices`), orderBy('invoiceDate', 'desc'), limit(5)) : null
-  , [user, firestore, isAdmin]);
+    query(collection(firestore, `invoices`), orderBy('invoiceDate', 'desc'), limit(5))
+  , [firestore]);
   const { data: recentInvoices, isLoading: invoicesLoading } = useCollection<Invoice>(invoicesQuery);
 
   const allInvoicesQuery = useMemoFirebase(() => 
-    user && !isAdmin ? collection(firestore, `users/${user.uid}/invoices`) : null
-  , [user, firestore, isAdmin]);
+    collection(firestore, `invoices`)
+  , [firestore]);
   const { data: allInvoices, isLoading: allInvoicesLoading } = useCollection<Invoice>(allInvoicesQuery);
 
   const repairsQuery = useMemoFirebase(() => 
@@ -142,7 +142,7 @@ function DashboardComponent() {
         </Card>
       </div>
 
-       {!isAdmin && <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="flex flex-col">
           <CardHeader>
             <CardTitle>Recent Invoices</CardTitle>
@@ -171,7 +171,7 @@ function DashboardComponent() {
             )}
           </CardContent>
         </Card>
-        <Card className="flex flex-col">
+        {!isAdmin && <Card className="flex flex-col">
           <CardHeader>
             <CardTitle>Recent Repairs</CardTitle>
              <CardDescription>Last 5 repairs logged.</CardDescription>
@@ -198,8 +198,8 @@ function DashboardComponent() {
               </p>
             )}
           </CardContent>
-        </Card>
-      </div>}
+        </Card>}
+      </div>
     </div>
   );
 }
@@ -231,7 +231,11 @@ export default function Page() {
     { value: 'settings', label: 'Settings', icon: Settings, color: 'bg-gray-500' },
   ];
   
-  if (isUserLoading || isProfileLoading || !user) {
+  if (isUserLoading || (user && !userProfile)) {
+    return <Loader />;
+  }
+  
+  if (!user) {
     return <Loader />;
   }
 

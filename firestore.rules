@@ -2,48 +2,44 @@
  * This ruleset enforces a security model for the Maa Telecom application.
  *
  * Core Philosophy:
- * The security model is a hybrid, combining strict user-ownership for business
- * data with role-based access control for administrative functions. Regular users
- * (salesmen) can only access data they create, while designated admins have
- * broader permissions over global collections.
+ * The security model is a hybrid, combining strict user-ownership for private
+ * business data (customers, repairs, products) with a public model for invoices
+ * and role-based access for administrative functions. Regular users can only
+ * access their own private data, while designated admins have broader permissions.
+ * All authenticated users can view all invoices.
  *
  * Data Structure:
- * - /users/{userId}: Contains public-facing user profile information. Any authenticated
- *   user can read it, but only the owner can write to it.
- * - /users/{userId}/...: All user-specific data (customers, repairs, invoices) is
- *   nested under a unique user ID. This path-based ownership is the primary
- *   security mechanism, ensuring data isolation.
+ * - /users/{userId}: Contains public-facing user profile information.
+ * - /users/{userId}/...: All user-specific private data (customers, repairs, products)
+ *   is nested under a unique user ID. This path-based ownership is the primary
+ *   security mechanism for this data.
+ * - /invoices/{invoiceId}: A top-level public collection for all invoices. Any
+ *   authenticated user can read them, but only the owner or an admin can modify them.
  * - /transactions/{transactionId}: A top-level collection for global accounting
  *   data, accessible only by administrators.
  * - /roles_admin/{userId}: A top-level collection that acts as an access control
- *   list. The existence of a document with a user's UID as its ID grants that
- *   user administrative privileges.
+ *   list for admin privileges.
  *
  * Key Security Decisions:
  * - User Data Isolation: A user can only ever read or write documents within their
- *   own data tree (e.g., /users/their-own-id/...).
- * - Public User Profiles: Basic user profile data is readable by any signed-in user
- *   to allow for features like user search or display names, but is only writable
- *   by the owner or an admin.
- * - Admin-Only Global Data: The 'transactions' collection is strictly limited to
- *   users designated as admins in the 'roles_admin' collection.
+ *   own private data tree (e.g., /users/their-own-id/customers/...).
+ * - Public Invoices: All invoices are readable by any signed-in user to create a
+ *   shared pool of information. Write access is restricted to the document owner or an admin.
+ * - Admin-Only Global Data: The 'transactions' collection is strictly limited to admins.
  * - Secure Role Management: The 'roles_admin' collection is read-only for other
- *   admins and completely locked down for writes. This prevents privilege
- *   escalation from the client-side; admin roles must be managed by a trusted
- *   backend process (e.g., a Cloud Function).
+ *   admins and completely locked down for writes from the client-side.
  *
  * Denormalization for Authorization:
- * The rules use a document's existence in `/roles_admin` to grant administrative
- * privileges. This requires a `get()` call but is a standard, performant pattern
- * for checking roles that avoids complex queries. User-specific data relies on
- * path-based ownership, which is the most efficient method as it requires no
- * extra reads.
+ * - The 'ownerId' field in each invoice document is used to check for ownership
+ *   during write operations, requiring one extra read (`get()`) but enabling a
+ *   public collection model.
+ * - The rules use a document's existence in `/roles_admin` to grant administrative
+ *   privileges, a standard and performant pattern.
  *
  * Structural Segregation:
- * Private user data (customers, repairs) is segregated into user-specific
- * subcollections, while global administrative data (transactions) is in a
- * separate top-level collection. This separation simplifies rule logic and
- * improves security.
+ * Private user data is segregated into user-specific subcollections. Global data
+ * like invoices and transactions are in separate top-level collections. This
+ * separation simplifies rule logic and improves security.
  */
 rules_version = '2';
 service cloud.firestore {
@@ -62,10 +58,18 @@ service cloud.firestore {
 
     /**
      * Checks if the currently authenticated user's ID matches the provided userId.
-     * This is the foundation of the user-ownership model.
+     * This is the foundation of the user-ownership model for private data.
      */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    /**
+     * Checks if the requesting user is the owner of the given resource.
+     * Used for collections where ownership is determined by a field in the document.
+     */
+    function isResourceOwner(resource) {
+        return isSignedIn() && request.auth.uid == resource.data.ownerId;
     }
 
     /**
@@ -95,14 +99,6 @@ service cloud.firestore {
      *              update their own profile. Other signed-in users can read
      *              profiles. Admins can also update any user's profile to manage roles.
      * @path        /users/{userId}
-     * @allow       A user (uid: 'user_abc') creates or updates their own profile
-     *              at '/users/user_abc'. (create, update)
-     * @allow       Any signed-in user can read the profile of 'user_abc'. (get)
-     * @allow       Any signed-in user can list all user profiles. (list)
-     * @allow       An admin can update any user's profile. (update)
-     * @deny        A user ('user_xyz') tries to update another user's profile
-     *              ('user_abc') if they are not an admin. (update)
-     * @principle   Enables user profiles while maintaining owner-write security, with admin override.
      */
     match /users/{userId} {
       allow read: if isSignedIn();
@@ -110,16 +106,9 @@ service cloud.firestore {
     }
 
     /**
-     * @description Secures customer documents. All operations (read, write, delete)
-     *              are restricted to the user who owns the data, as defined by
-     *              the {userId} in the path.
+     * @description Secures customer documents. All operations are restricted
+     *              to the user who owns the data, as defined by {userId} in the path.
      * @path        /users/{userId}/customers/{customerId}
-     * @allow       A user (uid: 'user_abc') creates a new customer document under
-     *              their own path '/users/user_abc/customers/cust_123'. (create)
-     * @deny        A different user (uid: 'user_xyz') attempts to read a customer
-     *              from '/users/user_abc/customers/cust_123'. (get)
-     * @principle   Enforces strict data ownership and isolation for all user-
-     *              generated content.
      */
     match /users/{userId}/customers/{customerId} {
       allow get: if isOwner(userId);
@@ -132,10 +121,6 @@ service cloud.firestore {
     /**
      * @description Secures repair records. Access is restricted to the owning user.
      * @path        /users/{userId}/repairs/{repairId}
-     * @allow       A user (uid: 'user_abc') updates an existing repair record under
-     *              their own path '/users/user_abc/repairs/repair_123'. (update)
-     * @deny        An anonymous user tries to list all repair records for a user. (list)
-     * @principle   Enforces strict data ownership and isolation.
      */
     match /users/{userId}/repairs/{repairId} {
       allow get: if isOwner(userId);
@@ -146,28 +131,8 @@ service cloud.firestore {
     }
 
     /**
-     * @description Secures invoice records. Access is restricted to the owning user.
-     * @path        /users/{userId}/invoices/{invoiceId}
-     * @allow       A user (uid: 'user_abc') deletes an invoice under their own path
-     *              '/users/user_abc/invoices/invoice_123'. (delete)
-     * @deny        A user (uid: 'user_xyz') tries to create an invoice under another
-     *              user's path '/users/user_abc/invoices/invoice_456'. (create)
-     * @principle   Enforces strict data ownership and isolation.
-     */
-    match /users/{userId}/invoices/{invoiceId} {
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) && isExistingDoc();
-      allow delete: if isOwner(userId) && isExistingDoc();
-    }
-
-    /**
      * @description Secures product records. Access is restricted to the owning user.
      * @path        /users/{userId}/products/{productId}
-     * @allow       A user (uid: 'user_abc') can manage their own products.
-     * @deny        A different user (uid: 'user_xyz') cannot access products.
-     * @principle   Enforces strict data ownership and isolation.
      */
     match /users/{userId}/products/{productId} {
         allow get: if isOwner(userId);
@@ -177,19 +142,32 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && isExistingDoc();
     }
 
-
     // --------------------------------------------------------------------
-    // Administrative Rules
+    // Public & Administrative Rules
     // --------------------------------------------------------------------
+    
+    /**
+     * @description Public invoice collection. All authenticated users can read.
+     *              Only the owner or an admin can write/delete.
+     * @path        /invoices/{invoiceId}
+     * @allow       Any signed-in user can read any invoice.
+     * @allow       The user who created the invoice can update or delete it.
+     * @allow       An admin can update or delete any invoice.
+     * @deny        A user tries to modify an invoice they do not own.
+     * @principle   Public read access with owner-only write control.
+     */
+    match /invoices/{invoiceId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(request.resource.data.ownerId);
+      allow update: if (isResourceOwner(resource) || isAdmin()) && isExistingDoc();
+      allow delete: if (isResourceOwner(resource) || isAdmin()) && isExistingDoc();
+    }
 
     /**
      * @description Secures global transaction records for accounting. This data
      *              is sensitive and can only be accessed or modified by users
      *              with an administrative role.
      * @path        /transactions/{transactionId}
-     * @allow       An admin user creates a new transaction record. (create)
-     * @deny        A regular, non-admin user attempts to read a transaction. (get)
-     * @principle   Role-Based Access Control (RBAC) for sensitive global data.
      */
     match /transactions/{transactionId} {
       allow get: if isAdmin();
@@ -204,12 +182,6 @@ service cloud.firestore {
      *              admins to see who other admins are, but cannot be modified
      *              from any client to prevent privilege escalation.
      * @path        /roles_admin/{userId}
-     * @allow       An admin user lists all documents to see other admins. (list)
-     * @deny        An admin user tries to make another user an admin by creating a
-     *              new document. (create)
-     * @deny        A regular user tries to read the list of admins. (get, list)
-     * @principle   Prevents client-side privilege escalation. Role management
-     *              should only be performed by a trusted server environment.
      */
     match /roles_admin/{userId} {
       allow get: if isAdmin();

@@ -37,22 +37,10 @@ export type InvoiceItem = {
 
 export type Invoice = {
   id: string;
+  ownerId: string; // The UID of the user who created the invoice
   invoiceNumber: string;
   customerId: string;
-  customerName: string; // denormalized
-  customerPhone: string; // denormalized
-  customerAddress: string; // denormalized
-  repairId?: string;
-  invoiceDate: string;
-  deliveryDate: string; // Changed from dueDate to reflect usage
-  totalAmount: number;
-  status: InvoiceStatus;
-  items: InvoiceItem[];
-};
-
-export type TransactionType = "Income" | "Expense";
-
-export type Transaction = {
+axport type Transaction = {
   id: string;
   transactionDate: string;
   description: string;
