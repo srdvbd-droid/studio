@@ -27,7 +27,7 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
         printWindow.document.write(`
           <style>
             @import url('https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap');
-            body { font-family: 'PT Sans', sans-serif; margin: 20px; color: #333; }
+            body { font-family: 'PT Sans', sans-serif; margin: 20px; color: #333; position: relative; min-height: 95vh; }
             table { width: 100%; border-collapse: collapse; margin-top: 20px; }
             th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
             th { background-color: #f2f2f2; font-weight: bold; }
@@ -39,6 +39,7 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
             .total { text-align: right; font-weight: bold; margin-top: 20px; font-size: 1.2em; padding: 10px; background-color: #f9f9f9; border-top: 2px solid #ddd;}
             h2 { color: #E63946; font-size: 2em; margin: 0; }
             h3 { font-size: 1.5em; margin: 0; }
+            .print-footer { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: 10px; color: #888; padding: 10px 0; border-top: 1px solid #eee; }
           </style>
         `);
         printWindow.document.write('</head><body>');
@@ -46,6 +47,7 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
         // This will hide the action buttons in the print view
         contentToPrint.querySelectorAll('.no-print-section').forEach(el => el.remove());
         printWindow.document.write(contentToPrint.innerHTML);
+        printWindow.document.write('<div class="print-footer">Developed by Abu Bakkar Siddique | Mobile: 01774777100</div>');
         printWindow.document.write('</body></html>');
         printWindow.document.close();
         printWindow.focus();
