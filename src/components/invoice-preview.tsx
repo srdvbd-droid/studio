@@ -112,7 +112,7 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
           <div className="header">
             <div>
               <h2 className="text-2xl font-bold text-primary">Maa Telecom</h2>
-              <p className="text-muted-foreground">Your business address here</p>
+              <p className="text-muted-foreground">Shop no 12, lift 5th, runner Plaza, Bogura</p>
             </div>
             <div>
               <h3 className="text-xl font-semibold">Invoice #{invoice.invoiceNumber}</h3>
@@ -175,3 +175,5 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
 });
 
 InvoicePreview.displayName = "InvoicePreview";
+
+    
