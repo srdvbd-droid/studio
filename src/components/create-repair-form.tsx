@@ -38,7 +38,7 @@ const formSchema = z.object({
 type CreateRepairFormValues = z.infer<typeof formSchema>;
 
 type CreateRepairFormProps = {
-  onSuccess: (repair: Omit<Repair, 'id' | 'dateReceived' | 'customerName'>) => void;
+  onSuccess: (repair: Omit<Repair, 'id' | 'dateReceived' | 'customerName'> & { customerName: string }) => void;
   onClose: () => void;
   initialData?: Repair | null;
   customers: Customer[];

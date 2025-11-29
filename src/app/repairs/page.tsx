@@ -72,7 +72,7 @@ export default function RepairsPage() {
   };
   const handleCloseDialog = () => setIsFormOpen(false);
 
-  const handleFormSubmit = (repairData: Omit<Repair, 'id' | 'dateReceived'>) => {
+  const handleFormSubmit = (repairData: Omit<Repair, 'id' | 'dateReceived' | 'customerName'> & { customerName: string }) => {
     if (!user || !repairsCollectionRef) return;
     
     if (editingRepair) {
