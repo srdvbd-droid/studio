@@ -20,14 +20,24 @@ export default function ChatPage() {
       user
         ? query(
             collection(firestore, 'conversations'),
-            where('participants', 'array-contains', user.uid),
-            orderBy('lastMessageTimestamp', 'desc')
+            where('participants', 'array-contains', user.uid)
+            // orderBy('lastMessageTimestamp', 'desc') // This requires a composite index. Removing for now to prevent crash.
           )
         : null,
     [user, firestore]
   );
 
   const { data: chats, isLoading } = useCollection<Chat>(chatsQuery);
+
+  // Manual sort on the client-side as a temporary workaround
+  const sortedChats = useMemo(() => {
+    if (!chats) return [];
+    return [...chats].sort((a, b) => {
+      const aTimestamp = a.lastMessageTimestamp?.toDate() || 0;
+      const bTimestamp = b.lastMessageTimestamp?.toDate() || 0;
+      return bTimestamp - aTimestamp;
+    });
+  }, [chats]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,9 +48,9 @@ export default function ChatPage() {
         </CardHeader>
         <CardContent>
           {isLoading && <Loader />}
-          {!isLoading && chats && (
+          {!isLoading && sortedChats && (
             <div className="space-y-4">
-              {chats.map((chat) => {
+              {sortedChats.map((chat) => {
                 const otherParticipantId = chat.participants.find(p => p !== user?.uid);
                 if (!otherParticipantId) return null;
                 const otherProfile = chat.participantProfiles[otherParticipantId];
