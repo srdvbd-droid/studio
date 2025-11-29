@@ -72,7 +72,7 @@ export default function RepairsPage() {
   };
   const handleCloseDialog = () => setIsFormOpen(false);
 
-  const handleFormSubmit = (repairData: Omit<Repair, 'id' | 'dateReceived' | 'customerName'> & { customerName: string }) => {
+  const handleFormSubmit = async (repairData: Omit<Repair, 'id' | 'dateReceived'>) => {
     if (!user || !repairsCollectionRef) return;
     
     if (editingRepair) {
@@ -85,7 +85,7 @@ export default function RepairsPage() {
             ...repairData,
             dateReceived: new Date().toISOString(),
         };
-        addDocumentNonBlocking(repairsCollectionRef, newRepair);
+        await addDocumentNonBlocking(repairsCollectionRef, newRepair);
         toast({ title: 'Repair Logged', description: 'The new repair has been logged.' });
     }
 

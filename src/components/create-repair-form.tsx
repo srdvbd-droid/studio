@@ -38,15 +38,14 @@ const formSchema = z.object({
 type CreateRepairFormValues = z.infer<typeof formSchema>;
 
 type CreateRepairFormProps = {
-  onSuccess: (repair: Omit<Repair, 'id' | 'dateReceived' | 'customerName'> & { customerName: string }) => void;
+  onSuccess: (repair: Omit<Repair, 'id' | 'dateReceived'>) => void;
   onClose: () => void;
   initialData?: Repair | null;
   customers: Customer[];
 };
 
 export function CreateRepairForm({ onSuccess, onClose, initialData, customers }: CreateRepairFormProps) {
-  const [customerName, setCustomerName] = useState('');
-
+  
   const form = useForm<CreateRepairFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: initialData ? {
@@ -63,17 +62,13 @@ export function CreateRepairForm({ onSuccess, onClose, initialData, customers }:
     },
   });
   
-  useEffect(() => {
-    if(initialData) {
-        setCustomerName(initialData.customerName);
-    }
-  }, [initialData]);
-
   const onSubmit = (values: CreateRepairFormValues) => {
     const selectedCustomer = customers.find(c => c.id === values.customerId);
+    const customerName = selectedCustomer ? `${selectedCustomer.firstName} ${selectedCustomer.lastName}` : 'N/A';
+    
     onSuccess({
         ...values,
-        customerName: selectedCustomer ? `${selectedCustomer.firstName} ${selectedCustomer.lastName}` : 'N/A'
+        customerName,
     });
   };
 

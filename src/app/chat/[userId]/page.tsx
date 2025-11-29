@@ -75,7 +75,7 @@ export default function ConversationPage() {
       timestamp: serverTimestamp(),
     };
 
-    addDocumentNonBlocking(messagesCollectionRef, messageData);
+    await addDocumentNonBlocking(messagesCollectionRef, messageData);
     setNewMessage('');
 
     // Update conversation document with last message info

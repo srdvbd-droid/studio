@@ -55,7 +55,7 @@ export default function ProductsPage() {
 
   const handleAddProduct = async (newProductData: Omit<Product, 'id'>) => {
     if (!productsCollectionRef) return;
-    addDocumentNonBlocking(productsCollectionRef, newProductData);
+    await addDocumentNonBlocking(productsCollectionRef, newProductData);
     toast({
       title: 'Product Added',
       description: `Product "${newProductData.name}" has been added.`,

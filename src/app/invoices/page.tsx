@@ -212,8 +212,8 @@ export default function InvoicesPage() {
               <DialogTitle>Create New Invoice</DialogTitle>
             </DialogHeader>
             <CreateInvoiceForm
-              onSuccess={(data) => {
-                handleAddInvoice(data);
+              onSuccess={async (data) => {
+                await handleAddInvoice(data);
                 setIsCreateDialogOpen(false);
               }}
               onClose={() => setIsCreateDialogOpen(false)}

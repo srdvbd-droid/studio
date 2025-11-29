@@ -66,7 +66,7 @@ export default function CustomersPage() {
     setIsFormOpen(false);
   };
 
-  const handleFormSubmit = (customerData: Omit<Customer, 'id' | 'totalRepairs' | 'totalSpent' | 'avatarUrl'>) => {
+  const handleFormSubmit = async (customerData: Omit<Customer, 'id' | 'totalRepairs' | 'totalSpent' | 'avatarUrl'>) => {
     if (!user || !customersCollectionRef) return;
     if (editingCustomer) {
       // Update existing customer
@@ -85,7 +85,7 @@ export default function CustomersPage() {
         totalSpent: 0,
         avatarUrl: `https://picsum.photos/seed/${(customers?.length || 0) + 1}/100/100`,
       };
-      addDocumentNonBlocking(customersCollectionRef, newCustomer);
+      await addDocumentNonBlocking(customersCollectionRef, newCustomer);
       toast({
         title: 'Customer Added',
         description: 'The new customer has been added successfully.',
