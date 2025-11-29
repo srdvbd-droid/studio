@@ -272,13 +272,13 @@ export default function InvoicesPage() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onClick={() => setSelectedInvoice(invoice)}>
-                            View Invoice
+                            View
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleOpenEditDialog(invoice)}>
                             Edit
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleDownloadPdf(invoice)}>
-                            Download Invoice
+                            Save/Share
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-destructive focus:text-destructive"
