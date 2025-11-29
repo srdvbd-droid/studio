@@ -18,69 +18,105 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
 
   const handlePrint = () => {
     const printContent = printRef.current;
-    if (printContent) {
-      const style = document.createElement('style');
-      style.innerHTML = `
-        @import url('https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap');
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          #print-section, #print-section * {
-            visibility: visible;
-          }
-          #print-section {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            padding: 20px;
+    if (!printContent) return;
+
+    const printWindow = window.open('', '', 'height=800,width=800');
+
+    if (printWindow) {
+      printWindow.document.write('<html><head><title>Print Invoice</title>');
+      
+      // Add Tailwind styles via a link. A bit of a hack, but works for modern browsers.
+      // A more robust solution might involve fetching and embedding, but this is simpler.
+      printWindow.document.write('<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">');
+
+      // Custom print styles
+      printWindow.document.write(`
+        <style>
+          @import url('https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+          body {
             font-family: 'PT Sans', sans-serif;
             color: #333;
+            margin: 20px;
           }
-          .print-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; border-bottom: 2px solid #f2f2f2; padding-bottom: 20px;}
-          .print-header div:first-child {flex: 1;}
-          .print-header div:last-child {text-align: right; flex: 1;}
-          .print-bill-to { margin-top: 30px; margin-bottom: 30px;}
-          .print-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-          .print-table th, .print-table td { border: 1px solid #ddd; padding: 12px; text-align: left; }
-          .print-table th { background-color: #f2f2f2; font-weight: bold; }
-          .print-total { text-align: right; font-weight: bold; margin-top: 20px; font-size: 1.2em; padding: 10px; background-color: #f9f9f9; border-top: 2px solid #ddd;}
-          .print-title { color: #E63946; font-size: 2em; margin: 0; }
-          .print-subtitle { font-size: 1.5em; margin: 0; }
-          .print-footer { text-align: center; font-size: 10px; color: #888; margin-top: 30px; padding-top: 10px; border-top: 1px solid #ddd; }
-        }
-      `;
-      document.head.appendChild(style);
-      
-      const contentToPrint = printContent.cloneNode(true) as HTMLElement;
-      
-      const printContainer = document.createElement('div');
-      printContainer.id = 'print-section';
+          .print-container {
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+          }
+          .header {
+             display: flex;
+             justify-content: space-between;
+             align-items: flex-start;
+             margin-bottom: 1.5rem;
+             padding-bottom: 1rem;
+             border-bottom: 1px solid #e5e7eb;
+          }
+          .header .shop-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #3B82F6; /* text-primary */
+          }
+           .header .shop-address {
+            color: #6B7280; /* text-muted-foreground */
+           }
+          .invoice-details { text-align: right; }
+          .invoice-details h3 { font-size: 1.25rem; font-weight: 600; }
+          .bill-to { margin-top: 1.5rem; margin-bottom: 1.5rem; }
+          .bill-to h4 { font-weight: 600; margin-bottom: 0.5rem; }
+          .bill-to p { margin: 0; }
+          table { width: 100%; font-size: 0.875rem; border-collapse: collapse; }
+          thead tr { border-bottom: 1px solid #e5e7eb; background-color: #f9fafb; }
+          th { text-align: left; padding: 0.5rem; font-weight: 500; }
+          th.text-center { text-align: center; }
+          th.text-right { text-align: right; }
+          tbody tr { border-bottom: 1px solid #e5e7eb; }
+          td { padding: 0.5rem; }
+          td.text-center { text-align: center; }
+          td.text-right { text-align: right; }
+          .total { 
+            margin-top: 1rem;
+            text-align: right;
+            font-weight: bold;
+            font-size: 1.125rem;
+            padding: 0.75rem;
+            background-color: #f9fafb;
+            border-radius: 0.375rem;
+           }
+          @media print {
+            body {
+              margin: 0;
+            }
+            .print-container {
+              border: none;
+              box-shadow: none;
+            }
+          }
+        </style>
+      `);
+      printWindow.document.write('</head><body>');
+      printWindow.document.write('<div class="print-container">');
+      printWindow.document.write(printContent.innerHTML);
+      printWindow.document.write('</div>');
 
-      // Rename classes for print-specific styles to avoid conflicts
-      contentToPrint.querySelector('.header')?.classList.add('print-header');
-      contentToPrint.querySelector('.bill-to')?.classList.add('print-bill-to');
-      contentToPrint.querySelector('table')?.classList.add('print-table');
-      contentToPrint.querySelector('.total')?.classList.add('print-total');
-      contentToPrint.querySelector('h2')?.classList.add('print-title');
-      contentToPrint.querySelector('h3')?.classList.add('print-subtitle');
-      
-      const footer = document.createElement('div');
-      footer.className = 'print-footer';
-      footer.innerText = 'Developed by Abu Bakkar Siddique | Mobile: 01774777100';
+      const footerHTML = `
+        <div style="text-align: center; font-size: 10px; color: #888; margin-top: 30px; padding-top: 10px; border-top: 1px solid #ddd;">
+            Developed by Abu Bakkar Siddique | Mobile: 01774777100
+        </div>`;
+      printWindow.document.write(footerHTML);
 
-      printContainer.appendChild(contentToPrint);
-      printContainer.appendChild(footer);
-      document.body.appendChild(printContainer);
+      printWindow.document.write('</body></html>');
       
-      window.print();
+      printWindow.document.close();
+      printWindow.focus();
       
-      // Cleanup
-      document.body.removeChild(printContainer);
-      document.head.removeChild(style);
+      // Use a timeout to ensure styles are loaded
+      setTimeout(() => {
+        printWindow.print();
+        printWindow.close();
+      }, 500);
     }
   };
+
 
   const handleShare = () => {
     const message = `Dear ${invoice.customerName}, here is your invoice ${invoice.invoiceNumber} for ৳${invoice.totalAmount.toFixed(2)}. Thank you for your business!`;
@@ -110,10 +146,10 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
         <div ref={printRef} className="p-6 rounded-lg border bg-card text-card-foreground">
           <div className="header flex justify-between items-start mb-6 pb-4 border-b">
             <div>
-              <h2 className="text-2xl font-bold text-primary">Maa Telecom</h2>
-              <p className="text-muted-foreground">Shop no 12, lift 5th, runner Plaza, Bogura</p>
+              <h2 className="text-2xl font-bold text-primary shop-title">Maa Telecom</h2>
+              <p className="text-muted-foreground shop-address">Shop no 12, lift 5th, runner Plaza, Bogura</p>
             </div>
-            <div className="text-right">
+            <div className="text-right invoice-details">
               <h3 className="text-xl font-semibold">Invoice #{invoice.invoiceNumber}</h3>
               <p>Date: {invoice.invoiceDate}</p>
               <p>Delivery Date: {invoice.deliveryDate}</p>
@@ -174,5 +210,3 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
 });
 
 InvoicePreview.displayName = "InvoicePreview";
-
-    
