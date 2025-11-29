@@ -48,7 +48,7 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
           .print-total { text-align: right; font-weight: bold; margin-top: 20px; font-size: 1.2em; padding: 10px; background-color: #f9f9f9; border-top: 2px solid #ddd;}
           .print-title { color: #E63946; font-size: 2em; margin: 0; }
           .print-subtitle { font-size: 1.5em; margin: 0; }
-          .print-footer { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 10px; color: #888; }
+          .print-footer { text-align: center; font-size: 10px; color: #888; margin-top: 30px; padding-top: 10px; border-top: 1px solid #ddd; }
         }
       `;
       document.head.appendChild(style);
@@ -66,12 +66,11 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
       contentToPrint.querySelector('h2')?.classList.add('print-title');
       contentToPrint.querySelector('h3')?.classList.add('print-subtitle');
       
-      printContainer.appendChild(contentToPrint);
-
       const footer = document.createElement('div');
       footer.className = 'print-footer';
       footer.innerText = 'Developed by Abu Bakkar Siddique | Mobile: 01774777100';
 
+      printContainer.appendChild(contentToPrint);
       printContainer.appendChild(footer);
       document.body.appendChild(printContainer);
       
@@ -175,3 +174,5 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
 });
 
 InvoicePreview.displayName = "InvoicePreview";
+
+    
