@@ -4,7 +4,6 @@
 import type { Invoice } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Separator } from './ui/separator';
 import { Printer, Phone } from 'lucide-react';
 import { useRef, forwardRef, useImperativeHandle } from 'react';
 
@@ -20,40 +19,67 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
   const handlePrint = () => {
     const printContent = printRef.current;
     if (printContent) {
-      const printWindow = window.open('', '', 'height=800,width=800');
-      if (printWindow) {
-        printWindow.document.write(`<html><head><title>${`Invoice ${invoice.invoiceNumber}`}</title>`);
-        // Basic styling for print
-        printWindow.document.write(`
-          <style>
-            @import url('https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap');
-            body { font-family: 'PT Sans', sans-serif; margin: 20px; color: #333; position: relative; min-height: 95vh; }
-            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-            th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
-            th { background-color: #f2f2f2; font-weight: bold; }
-            .no-print { display: none; }
-            .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; border-bottom: 2px solid #f2f2f2; padding-bottom: 20px;}
-            .header div:first-child {flex: 1;}
-            .header div:last-child {text-align: right; flex: 1;}
-            .bill-to { margin-top: 30px; margin-bottom: 30px;}
-            .total { text-align: right; font-weight: bold; margin-top: 20px; font-size: 1.2em; padding: 10px; background-color: #f9f9f9; border-top: 2px solid #ddd;}
-            h2 { color: #E63946; font-size: 2em; margin: 0; }
-            h3 { font-size: 1.5em; margin: 0; }
-            .print-footer { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: 10px; color: #888; padding: 10px 0; border-top: 1px solid #eee; }
-          </style>
-        `);
-        printWindow.document.write('</head><body>');
-        const contentToPrint = printContent.cloneNode(true) as HTMLElement;
-        // This will hide the action buttons in the print view
-        contentToPrint.querySelectorAll('.no-print-section').forEach(el => el.remove());
-        printWindow.document.write(contentToPrint.innerHTML);
-        printWindow.document.write('<div class="print-footer">Developed by Abu Bakkar Siddique | Mobile: 01774777100</div>');
-        printWindow.document.write('</body></html>');
-        printWindow.document.close();
-        printWindow.focus();
-        printWindow.print();
-        printWindow.close();
-      }
+      // Create a style element
+      const style = document.createElement('style');
+      style.innerHTML = `
+        @import url('https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+        @media print {
+          body * {
+            visibility: hidden;
+          }
+          #print-section, #print-section * {
+            visibility: visible;
+          }
+          #print-section {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            padding: 20px;
+            font-family: 'PT Sans', sans-serif;
+            color: #333;
+          }
+          .print-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; border-bottom: 2px solid #f2f2f2; padding-bottom: 20px;}
+          .print-header div:first-child {flex: 1;}
+          .print-header div:last-child {text-align: right; flex: 1;}
+          .print-bill-to { margin-top: 30px; margin-bottom: 30px;}
+          .print-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+          .print-table th, .print-table td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+          .print-table th { background-color: #f2f2f2; font-weight: bold; }
+          .print-total { text-align: right; font-weight: bold; margin-top: 20px; font-size: 1.2em; padding: 10px; background-color: #f9f9f9; border-top: 2px solid #ddd;}
+          .print-title { color: #E63946; font-size: 2em; margin: 0; }
+          .print-subtitle { font-size: 1.5em; margin: 0; }
+          .print-footer { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 10px; color: #888; }
+        }
+      `;
+      document.head.appendChild(style);
+      
+      const contentToPrint = printContent.cloneNode(true) as HTMLElement;
+      
+      const printContainer = document.createElement('div');
+      printContainer.id = 'print-section';
+
+      // Rename classes for print-specific styles to avoid conflicts
+      contentToPrint.querySelector('.header')?.classList.add('print-header');
+      contentToPrint.querySelector('.bill-to')?.classList.add('print-bill-to');
+      contentToPrint.querySelector('table')?.classList.add('print-table');
+      contentToPrint.querySelector('.total')?.classList.add('print-total');
+      contentToPrint.querySelector('h2')?.classList.add('print-title');
+      contentToPrint.querySelector('h3')?.classList.add('print-subtitle');
+
+      const footer = document.createElement('div');
+      footer.className = 'print-footer';
+      footer.innerText = 'Developed by Abu Bakkar Siddique | Mobile: 01774777100';
+
+      printContainer.appendChild(contentToPrint);
+      printContainer.appendChild(footer);
+      document.body.appendChild(printContainer);
+      
+      window.print();
+      
+      // Cleanup
+      document.body.removeChild(printContainer);
+      document.head.removeChild(style);
     }
   };
 
