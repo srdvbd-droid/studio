@@ -359,7 +359,8 @@
   },
   "auth": {
     "providers": [
-      "google"
+      "google",
+      "password"
     ]
   },
   "firestore": {
