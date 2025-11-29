@@ -9,7 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Check, Palette } from 'lucide-react';
+import { Check, Palette, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
@@ -51,41 +51,75 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Settings" />
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Palette className="h-5 w-5" />
-            Appearance
-          </CardTitle>
-          <CardDescription>
-            Customize the look and feel of your application.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <h3 className="text-sm font-medium">Theme</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              {themes.map((t) => (
-                <div key={t.name} className="space-y-2">
-                  <button
-                    onClick={() => handleThemeChange(t.name)}
-                    className={cn(
-                      'flex items-center justify-center h-16 w-full rounded-md border-2 transition-colors',
-                      activeTheme === t.name ? 'border-primary' : 'border-transparent'
-                    )}
-                    style={{ backgroundColor: t.color }}
-                  >
-                    {activeTheme === t.name && (
-                      <Check className="h-6 w-6 text-primary-foreground" />
-                    )}
-                  </button>
-                  <p className="text-center text-sm capitalize">{t.name}</p>
-                </div>
-              ))}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Palette className="h-5 w-5" />
+              Appearance
+            </CardTitle>
+            <CardDescription>
+              Customize the look and feel of your application.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <h3 className="text-sm font-medium">Theme</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                {themes.map((t) => (
+                  <div key={t.name} className="space-y-2">
+                    <button
+                      onClick={() => handleThemeChange(t.name)}
+                      className={cn(
+                        'flex items-center justify-center h-16 w-full rounded-md border-2 transition-colors',
+                        activeTheme === t.name ? 'border-primary' : 'border-transparent'
+                      )}
+                      style={{ backgroundColor: t.color }}
+                    >
+                      {activeTheme === t.name && (
+                        <Check className="h-6 w-6 text-primary-foreground" />
+                      )}
+                    </button>
+                    <p className="text-center text-sm capitalize">{t.name}</p>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+        <Card>
+           <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Info className="h-5 w-5" />
+              About App
+            </CardTitle>
+            <CardDescription>
+              Information about this application.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+             <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">App Name</span>
+                <span className="text-sm font-medium">Maa Telecom</span>
+             </div>
+             <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">Version</span>
+                <span className="text-sm font-medium">1.0.0</span>
+             </div>
+             <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">Developer</span>
+                <span className="text-sm font-medium">Abu Bakkar Siddique</span>
+             </div>
+             <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">Contact</span>
+                <span className="text-sm font-medium">01774777100</span>
+             </div>
+             <p className="text-xs text-muted-foreground pt-4">
+              This application is designed to manage invoices, repairs, and customers for your telecom business efficiently.
+             </p>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
