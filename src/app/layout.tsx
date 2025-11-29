@@ -1,3 +1,4 @@
+'use client';
 
 import type { Metadata } from 'next';
 import './globals.css';
@@ -5,20 +6,41 @@ import { Toaster } from '@/components/ui/toaster';
 import { MainHeader } from '@/components/main-header';
 import { FirebaseClientProvider } from '@/firebase';
 import { ThemeProvider } from '@/components/theme-provider';
+import { useState, useEffect } from 'react';
+import { PinLockScreen } from '@/components/pin-lock-screen';
 
+/*
 export const metadata: Metadata = {
   title: 'Maa Telecom',
   description: 'Manage invoices, repairs, and customers for your telecom business.',
 };
+*/
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [isUnlocked, setIsUnlocked] = useState(false);
+
+  useEffect(() => {
+    // Check session storage to see if the app was already unlocked
+    const unlocked = sessionStorage.getItem('app-unlocked') === 'true';
+    if (unlocked) {
+      setIsUnlocked(true);
+    }
+  }, []);
+
+  const handleUnlock = () => {
+    sessionStorage.setItem('app-unlocked', 'true');
+    setIsUnlocked(true);
+  };
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <title>Maa Telecom</title>
+        <meta name="description" content="Manage invoices, repairs, and customers for your telecom business." />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
@@ -35,13 +57,17 @@ export default function RootLayout({
             themes={['light', 'dark', 'default', 'ruby', 'amber', 'emerald', 'red', 'purple', 'rose', 'magenta']}
         >
             <FirebaseClientProvider>
-            <div className="flex flex-col min-h-screen">
-                <MainHeader />
-                <main className="flex-1 p-4 sm:p-6">{children}</main>
-                <footer className="text-center p-4 text-xs text-muted-foreground">
-                  Developed by Abu Bakkar Siddique | Mobile: 01774777100
-                </footer>
-            </div>
+            {!isUnlocked ? (
+              <PinLockScreen onUnlock={handleUnlock} />
+            ) : (
+              <div className="flex flex-col min-h-screen">
+                  <MainHeader />
+                  <main className="flex-1 p-4 sm:p-6">{children}</main>
+                  <footer className="text-center p-4 text-xs text-muted-foreground">
+                    Developed by Abu Bakkar Siddique | Mobile: 01774777100
+                  </footer>
+              </div>
+            )}
             <Toaster />
             </FirebaseClientProvider>
         </ThemeProvider>
