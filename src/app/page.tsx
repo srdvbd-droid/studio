@@ -219,7 +219,7 @@ export default function Page() {
     if (!isUserLoading && !user) {
       router.push('/login');
     }
-  }, [user, isUserLoading, router]);
+  }, [isUserLoading, user, router]);
 
   const navItems = [
     { value: 'home', label: 'Home', icon: LayoutDashboard, color: 'bg-sky-500' },
@@ -236,12 +236,6 @@ export default function Page() {
   if (isUserLoading || (user && !userProfile)) {
     return <Loader />;
   }
-  
-  useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.push('/login');
-    }
-  }, [isUserLoading, user, router]);
 
   const isAdmin = userProfile?.role === 'admin';
   const filteredNavItems = navItems.filter(item => !item.adminOnly || isAdmin);
@@ -297,3 +291,5 @@ export default function Page() {
     </Tabs>
   );
 }
+
+    
