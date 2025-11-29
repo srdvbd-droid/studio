@@ -80,7 +80,10 @@ export default function ProfilePage() {
     } else if (user) {
         form.reset({
             email: user.email || '',
+            // Ensure optional fields default to ''
+            displayName: '', 
             phoneNumber: user.phoneNumber || '',
+            address: '',
         })
     }
   }, [userProfile, user, form]);
@@ -103,7 +106,7 @@ export default function ProfilePage() {
   };
   
   const handleSendVerificationCode = async () => {
-    if (!user || !userProfile?.phoneNumber) {
+    if (!user || !form.getValues('phoneNumber')) {
         toast({ variant: 'destructive', title: 'Phone number required', description: 'Please save a phone number first.'});
         return;
     };
@@ -111,19 +114,23 @@ export default function ProfilePage() {
     setIsEnrollingMfa(true);
     try {
         // @ts-ignore
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': (response: any) => {
-              // reCAPTCHA solved, allow signInWithPhoneNumber.
-            }
-        });
-
+        if (!window.recaptchaVerifier) {
+            // @ts-ignore
+            window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+                'size': 'invisible',
+                'callback': (response: any) => {
+                  // reCAPTCHA solved, allow signInWithPhoneNumber.
+                }
+            });
+        }
+        
         const phoneProvider = new PhoneAuthProvider(auth);
         const verId = await phoneProvider.verifyPhoneNumber(
             {
-                phoneNumber: userProfile.phoneNumber,
-                session: await user.getIdTokenResult(true),
+                phoneNumber: form.getValues('phoneNumber')!,
+                session: await user.getIdToken(true),
             },
+            // @ts-ignore
             window.recaptchaVerifier
         );
         setVerificationId(verId);
@@ -135,13 +142,15 @@ export default function ProfilePage() {
   };
 
   const handleVerifyCodeAndEnroll = async () => {
-    if (!user || !verificationId) return;
+    if (!user || !verificationId || !form.getValues('phoneNumber')) return;
     try {
         const cred = PhoneAuthProvider.credential(verificationId, verificationCode);
         const multiFactorAssertion = PhoneMultiFactorGenerator.assertion(cred);
         await multiFactor(user).enroll(multiFactorAssertion, userProfile?.displayName || user.email || undefined);
         
-        await updatePhoneNumber(user, userProfile!.phoneNumber!);
+        // This is not officially part of the client SDK to update the top-level user phone number
+        // but can be attempted. Security rules should protect this.
+        await updateUserProfile(user.uid, { phoneNumber: form.getValues('phoneNumber') });
 
         toast({ title: 'MFA Enabled', description: 'Multi-factor authentication has been enabled.' });
         setVerificationId(null);
@@ -156,13 +165,15 @@ export default function ProfilePage() {
   const handleDisenroll = async () => {
     if (!user) return;
     const mfaUser = multiFactor(user);
-    const mfaInfo = mfaUser.enrolledFactors[0];
-    if (mfaInfo) {
-      try {
-        await mfaUser.unenroll(mfaInfo);
-        toast({ title: 'MFA Disabled', description: 'Multi-factor authentication has been disabled.' });
-      } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Could not disable MFA', description: error.message });
+    if(mfaUser.enrolledFactors.length > 0) {
+      const mfaInfo = mfaUser.enrolledFactors[0];
+      if (mfaInfo) {
+        try {
+          await mfaUser.unenroll(mfaInfo);
+          toast({ title: 'MFA Disabled', description: 'Multi-factor authentication has been disabled.' });
+        } catch (error: any) {
+          toast({ variant: 'destructive', title: 'Could not disable MFA', description: error.message });
+        }
       }
     }
   };
