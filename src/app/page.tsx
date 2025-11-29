@@ -46,13 +46,13 @@ function DashboardComponent() {
   const isAdmin = userProfile?.role === 'admin';
   
   const invoicesQuery = useMemoFirebase(() => 
-    query(collection(firestore, `invoices`), orderBy('invoiceDate', 'desc'), limit(5))
-  , [firestore]);
+    user ? query(collection(firestore, `invoices`), orderBy('invoiceDate', 'desc'), limit(5)) : null
+  , [user, firestore]);
   const { data: recentInvoices, isLoading: invoicesLoading } = useCollection<Invoice>(invoicesQuery);
 
   const allInvoicesQuery = useMemoFirebase(() => 
-    collection(firestore, `invoices`)
-  , [firestore]);
+    user ? collection(firestore, `invoices`) : null
+  , [user, firestore]);
   const { data: allInvoices, isLoading: allInvoicesLoading } = useCollection<Invoice>(allInvoicesQuery);
 
   const repairsQuery = useMemoFirebase(() => 
@@ -71,8 +71,8 @@ function DashboardComponent() {
   const { data: customers, isLoading: customersLoading } = useCollection<Customer>(customersQuery);
 
   const allUsersCollectionRef = useMemoFirebase(() => 
-    collection(firestore, `users`)
-  , [firestore]);
+    user ? collection(firestore, `users`) : null
+  , [user, firestore]);
   const { data: allUsers, isLoading: usersLoading } = useCollection<UserProfile>(allUsersCollectionRef);
   
 

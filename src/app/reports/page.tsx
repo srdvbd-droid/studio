@@ -44,7 +44,7 @@ export default function ReportsPage() {
   const auth = useAuth();
   const firestore = getFirestore(auth.app);
   
-  const invoicesCollectionRef = useMemoFirebase(() => collection(firestore, 'invoices'), [firestore]);
+  const invoicesCollectionRef = useMemoFirebase(() => user ? collection(firestore, 'invoices') : null, [user, firestore]);
   const { data: invoices } = useCollection<Invoice>(invoicesCollectionRef);
 
   const repairsCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/repairs`) : null, [user, firestore]);
