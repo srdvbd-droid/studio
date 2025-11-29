@@ -4,12 +4,13 @@
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useUser, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, getFirestore, orderBy } from 'firebase/firestore';
+import { collection, query, where, getFirestore } from 'firebase/firestore';
 import type { Chat } from '@/lib/types';
 import { Loader } from '@/components/loader';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { formatDistanceToNow } from 'date-fns';
+import { useMemo } from 'react';
 
 export default function ChatPage() {
   const { user } = useUser();
