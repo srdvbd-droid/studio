@@ -136,9 +136,6 @@ export default function InvoicesPage() {
   
   const handleDownloadPdf = (invoice: Invoice) => {
     setSelectedInvoice(invoice);
-    setTimeout(() => {
-        invoicePreviewRef.current?.handlePrint();
-    }, 100);
   };
   
   const handlePreview = (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber' | 'totalAmount'> & {totalAmount: number}) => {
@@ -332,7 +329,7 @@ export default function InvoicesPage() {
               ref={invoicePreviewRef}
               invoice={selectedInvoice}
               onClose={() => setSelectedInvoice(null)}
-              showActions={selectedInvoice.id !== 'temp-id'}
+              showActions={true}
             />
           )}
         </DialogContent>
