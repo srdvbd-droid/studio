@@ -40,8 +40,8 @@ import {
 } from '@/components/ui/dialog';
 import { InvoicePreview } from '@/components/invoice-preview';
 import { Input } from '@/components/ui/input';
-import { useUser, useAuth, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
-import { collection, getFirestore, doc, runTransaction, getDoc, getDocs } from 'firebase/firestore';
+import { useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
+import { collection, getFirestore, doc } from 'firebase/firestore';
 import { Loader } from '@/components/loader';
 import { useToast } from '@/hooks/use-toast';
 
@@ -52,18 +52,13 @@ export const statusStyles: Record<InvoiceStatus, string> = {
 };
 
 export default function InvoicesPage() {
-  const { user } = useUser();
-  const auth = useAuth();
-  const firestore = getFirestore(auth.app);
+  const firestore = getFirestore();
   const { toast } = useToast();
   
-  const invoicesCollectionRef = useMemoFirebase(() => user ? collection(firestore, 'invoices') : null, [user, firestore]);
+  const invoicesCollectionRef = useMemoFirebase(() => collection(firestore, 'invoices'), [firestore]);
   const { data: invoices, isLoading: invoicesLoading } = useCollection<Invoice>(invoicesCollectionRef);
   
-  const customersCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users`) : null, [user, firestore]);
-  const { data: usersWithCustomers } = useCollection<Customer>(customersCollectionRef);
-  
-  const productsCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/products`) : null, [user, firestore]);
+  const productsCollectionRef = useMemoFirebase(() => collection(firestore, `products`), [firestore]);
   const { data: products } = useCollection<Product>(productsCollectionRef);
 
 
@@ -86,14 +81,13 @@ export default function InvoicesPage() {
     );
   }, [invoices, searchTerm]);
 
-  const handleAddInvoice = async (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber' | 'ownerId'>) => {
-    if (!user || !invoicesCollectionRef) return null;
+  const handleAddInvoice = async (newInvoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
+    if (!invoicesCollectionRef) return null;
 
     const invoiceNumber = `INV${((invoices?.length || 0) + 1).toString().padStart(3, '0')}`;
     const newInvoice: Omit<Invoice, 'id'> = {
         ...newInvoiceData,
         invoiceNumber,
-        ownerId: user.uid,
     };
 
     try {
@@ -115,7 +109,7 @@ export default function InvoicesPage() {
   };
   
   const handleUpdateInvoice = (updatedInvoiceData: Invoice) => {
-    if (!user || !editingInvoice) return;
+    if (!editingInvoice) return;
     const invoiceDocRef = doc(firestore, `invoices`, editingInvoice.id);
     setDocumentNonBlocking(invoiceDocRef, updatedInvoiceData, { merge: true });
     toast({
@@ -127,7 +121,6 @@ export default function InvoicesPage() {
   };
 
   const deleteInvoice = (id: string) => {
-    if (!user) return;
     const invoiceDocRef = doc(firestore, `invoices`, id);
     deleteDocumentNonBlocking(invoiceDocRef);
     toast({
@@ -148,10 +141,9 @@ export default function InvoicesPage() {
     }, 100);
   };
   
-  const handlePreview = (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber' | 'totalAmount' | 'ownerId'> & {totalAmount: number}) => {
+  const handlePreview = (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber' | 'totalAmount'> & {totalAmount: number}) => {
     const tempInvoice: Invoice = {
       id: 'temp-id',
-      ownerId: user?.uid || 'temp-owner',
       invoiceNumber: 'PREVIEW',
       customerId: 'temp-customer',
       ...invoiceData,
@@ -159,7 +151,7 @@ export default function InvoicesPage() {
     setSelectedInvoice(tempInvoice);
   };
 
-  const handleActionAndSave = async (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber' | 'ownerId'>, action: 'print' | 'share') => {
+  const handleActionAndSave = async (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>, action: 'print' | 'share') => {
       const savedInvoice = await handleAddInvoice(invoiceData);
       
       if (savedInvoice) {

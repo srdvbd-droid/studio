@@ -31,7 +31,7 @@ import {
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import type { Repair, RepairStatus, Customer } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { useUser, useAuth, useCollection, useMemoFirebase, deleteDocumentNonBlocking, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
+import { useCollection, useMemoFirebase, deleteDocumentNonBlocking, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
 import { collection, getFirestore, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader } from '@/components/loader';
@@ -49,21 +49,19 @@ export const statusStyles: Record<RepairStatus, string> = {
 const repairStatuses: RepairStatus[] = ["Pending", "In Progress", "Completed", "Cancelled"];
 
 export default function RepairsPage() {
-  const { user } = useUser();
-  const auth = useAuth();
-  const firestore = getFirestore(auth.app);
+  const firestore = getFirestore();
   const { toast } = useToast();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingRepair, setEditingRepair] = useState<Repair | null>(null);
 
   const repairsCollectionRef = useMemoFirebase(() => 
-    user ? collection(firestore, `users/${user.uid}/repairs`) : null
-  , [user, firestore]);
+    collection(firestore, `repairs`)
+  , [firestore]);
   const { data: repairs, isLoading } = useCollection<Repair>(repairsCollectionRef);
 
   const customersCollectionRef = useMemoFirebase(() => 
-    user ? collection(firestore, `users/${user.uid}/customers`) : null
-  , [user, firestore]);
+    collection(firestore, `customers`)
+  , [firestore]);
   const { data: customers } = useCollection<Customer>(customersCollectionRef);
 
   const handleOpenDialog = () => {
@@ -73,10 +71,10 @@ export default function RepairsPage() {
   const handleCloseDialog = () => setIsFormOpen(false);
 
   const handleFormSubmit = async (repairData: Omit<Repair, 'id' | 'dateReceived'>) => {
-    if (!user || !repairsCollectionRef) return;
+    if (!repairsCollectionRef) return;
     
     if (editingRepair) {
-        const repairDocRef = doc(firestore, `users/${user.uid}/repairs`, editingRepair.id);
+        const repairDocRef = doc(firestore, `repairs`, editingRepair.id);
         const updatedData = { ...editingRepair, ...repairData };
         setDocumentNonBlocking(repairDocRef, updatedData, { merge: true });
         toast({ title: 'Repair Updated', description: 'The repair has been updated successfully.' });
@@ -93,8 +91,7 @@ export default function RepairsPage() {
   };
 
   const handleUpdateStatus = (id: string, status: RepairStatus) => {
-    if (!user) return;
-    const repairDocRef = doc(firestore, `users/${user.uid}/repairs`, id);
+    const repairDocRef = doc(firestore, `repairs`, id);
     setDocumentNonBlocking(repairDocRef, { repairStatus: status }, { merge: true });
     toast({
       title: 'Status Updated',
@@ -103,8 +100,7 @@ export default function RepairsPage() {
   };
 
   const deleteRepair = (id: string) => {
-    if (!user) return;
-    const repairDocRef = doc(firestore, `users/${user.uid}/repairs`, id);
+    const repairDocRef = doc(firestore, `repairs`, id);
     deleteDocumentNonBlocking(repairDocRef);
     toast({
       title: 'Repair Deleted',

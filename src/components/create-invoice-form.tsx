@@ -171,7 +171,9 @@ export function CreateInvoiceForm({
   const handlePreview = async () => {
     const isValid = await form.trigger();
     if(isValid && onPreview) {
-        onPreview(getInvoiceData(form.getValues()));
+        const data = getInvoiceData(form.getValues());
+        // @ts-ignore
+        onPreview(data);
     } else {
         toast({ variant: 'destructive', title: 'Invalid Form', description: 'Please fill all required fields before previewing.' });
     }

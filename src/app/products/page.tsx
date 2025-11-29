@@ -35,20 +35,18 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { CreateProductForm } from '@/components/create-product-form';
-import { useUser, useAuth, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, getFirestore, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader } from '@/components/loader';
 
 export default function ProductsPage() {
-  const { user } = useUser();
-  const auth = useAuth();
-  const firestore = getFirestore(auth.app);
+  const firestore = getFirestore();
   const { toast } = useToast();
 
   const productsCollectionRef = useMemoFirebase(() => 
-    user ? collection(firestore, `users/${user.uid}/products`) : null
-  , [user, firestore]);
+    collection(firestore, `products`)
+  , [firestore]);
 
   const { data: products, isLoading } = useCollection<Product>(productsCollectionRef);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -64,8 +62,7 @@ export default function ProductsPage() {
   };
 
   const deleteProduct = async (id: string) => {
-    if (!user) return;
-    const productDocRef = doc(firestore, `users/${user.uid}/products`, id);
+    const productDocRef = doc(firestore, `products`, id);
     deleteDocumentNonBlocking(productDocRef);
     toast({
       title: 'Product Deleted',

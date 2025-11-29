@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Download } from 'lucide-react';
 import { Customer } from '@/lib/types';
-import { useUser, useAuth, useCollection, useMemoFirebase, deleteDocumentNonBlocking, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
+import { useCollection, useMemoFirebase, deleteDocumentNonBlocking, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
 import { collection, getFirestore, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader } from '@/components/loader';
@@ -38,16 +38,14 @@ import { CreateCustomerForm } from '@/components/create-customer-form';
 
 
 export default function CustomersPage() {
-  const { user } = useUser();
-  const auth = useAuth();
-  const firestore = getFirestore(auth.app);
+  const firestore = getFirestore();
   const { toast } = useToast();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
 
   const customersCollectionRef = useMemoFirebase(() => 
-    user ? collection(firestore, `users/${user.uid}/customers`) : null
-  , [user, firestore]);
+    collection(firestore, `customers`)
+  , [firestore]);
   
   const { data: customers, isLoading } = useCollection<Customer>(customersCollectionRef);
 
@@ -67,10 +65,10 @@ export default function CustomersPage() {
   };
 
   const handleFormSubmit = async (customerData: Omit<Customer, 'id' | 'totalRepairs' | 'totalSpent' | 'avatarUrl'>) => {
-    if (!user || !customersCollectionRef) return;
+    if (!customersCollectionRef) return;
     if (editingCustomer) {
       // Update existing customer
-      const customerDocRef = doc(firestore, `users/${user.uid}/customers`, editingCustomer.id);
+      const customerDocRef = doc(firestore, `customers`, editingCustomer.id);
       const updatedData = { ...editingCustomer, ...customerData };
       setDocumentNonBlocking(customerDocRef, updatedData, { merge: true });
        toast({
@@ -95,8 +93,7 @@ export default function CustomersPage() {
   };
 
   const deleteCustomer = (id: string) => {
-    if (!user) return;
-    const customerDocRef = doc(firestore, `users/${user.uid}/customers`, id);
+    const customerDocRef = doc(firestore, `customers`, id);
     deleteDocumentNonBlocking(customerDocRef);
     toast({
       title: 'Customer Deleted',

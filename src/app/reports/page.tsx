@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { CalendarIcon } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
-import { useUser, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { useCollection, useMemoFirebase } from '@/firebase';
 import { collection, getFirestore } from 'firebase/firestore';
 
 type ReportData = {
@@ -40,17 +40,15 @@ type ReportStats = {
 };
 
 export default function ReportsPage() {
-  const { user } = useUser();
-  const auth = useAuth();
-  const firestore = getFirestore(auth.app);
+  const firestore = getFirestore();
   
-  const invoicesCollectionRef = useMemoFirebase(() => user ? collection(firestore, 'invoices') : null, [user, firestore]);
+  const invoicesCollectionRef = useMemoFirebase(() => collection(firestore, 'invoices'), [firestore]);
   const { data: invoices } = useCollection<Invoice>(invoicesCollectionRef);
 
-  const repairsCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/repairs`) : null, [user, firestore]);
+  const repairsCollectionRef = useMemoFirebase(() => collection(firestore, `repairs`), [firestore]);
   const { data: repairs } = useCollection<Repair>(repairsCollectionRef);
 
-  const customersCollectionRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/customers`) : null, [user, firestore]);
+  const customersCollectionRef = useMemoFirebase(() => collection(firestore, `customers`), [firestore]);
   const { data: customers } = useCollection<Customer>(customersCollectionRef);
 
   const [reportData, setReportData] = useState<ReportStats | null>(null);

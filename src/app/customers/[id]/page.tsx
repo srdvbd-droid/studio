@@ -11,25 +11,23 @@ import type { Customer, Invoice } from '@/lib/types';
 import { statusStyles as invoiceStatusStyles } from '@/app/invoices/page';
 import { cn } from '@/lib/utils';
 import { Mail, Phone, ShoppingBag, DollarSign } from 'lucide-react';
-import { useUser, useAuth, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, getFirestore, collection, query, where } from 'firebase/firestore';
 import { Loader } from '@/components/loader';
 
 export default function CustomerProfilePage() {
   const params = useParams();
   const customerId = params.id as string;
-  const { user } = useUser();
-  const auth = useAuth();
-  const firestore = getFirestore(auth.app);
+  const firestore = getFirestore();
 
   const customerDocRef = useMemoFirebase(() => 
-    user ? doc(firestore, `users/${user.uid}/customers`, customerId) : null
-  , [user, firestore, customerId]);
+    customerId ? doc(firestore, `customers`, customerId) : null
+  , [firestore, customerId]);
   const { data: customer, isLoading: customerLoading } = useDoc<Customer>(customerDocRef);
 
   const customerInvoicesQuery = useMemoFirebase(() =>
-    user && customerId ? query(collection(firestore, `users/${user.uid}/invoices`), where("customerId", "==", customerId)) : null
-  , [user, firestore, customerId]);
+    customerId ? query(collection(firestore, `invoices`), where("customerId", "==", customerId)) : null
+  , [firestore, customerId]);
   const { data: customerInvoices, isLoading: invoicesLoading } = useCollection<Invoice>(customerInvoicesQuery);
 
   if (customerLoading) {

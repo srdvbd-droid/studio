@@ -1,3 +1,4 @@
+
 export type Customer = {
   id: string;
   firstName: string;
@@ -37,7 +38,6 @@ export type InvoiceItem = {
 
 export type Invoice = {
   id: string;
-  ownerId: string; // The UID of the user who created the invoice
   invoiceNumber: string;
   customerId: string;
   customerName: string; // denormalized for easy display

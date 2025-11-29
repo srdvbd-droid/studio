@@ -29,48 +29,42 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { statusStyles as invoiceStatusStyles } from './invoices/page';
 import { statusStyles as repairStatusStyles } from './repairs/page';
-import { useUser, useAuth, useCollection, useMemoFirebase, useDoc } from '@/firebase';
-import { useRouter } from 'next/navigation';
+import { useCollection, useMemoFirebase } from '@/firebase';
 import { Loader } from '@/components/loader';
 import { collection, getFirestore, query, orderBy, limit, doc } from 'firebase/firestore';
-import { useEffect } from 'react';
 
 
-function DashboardComponent({ userProfile }: { userProfile: UserProfile | null }) {
-  const { user } = useUser();
-  const auth = useAuth();
-  const firestore = getFirestore(auth.app);
+function DashboardComponent() {
+  const firestore = getFirestore();
 
-  const isAdmin = userProfile?.role === 'admin';
-  
   const invoicesQuery = useMemoFirebase(() => 
-    user ? query(collection(firestore, `invoices`), orderBy('invoiceDate', 'desc'), limit(5)) : null
-  , [user, firestore]);
+    query(collection(firestore, `invoices`), orderBy('invoiceDate', 'desc'), limit(5))
+  , [firestore]);
   const { data: recentInvoices, isLoading: invoicesLoading } = useCollection<Invoice>(invoicesQuery);
 
   const allInvoicesQuery = useMemoFirebase(() => 
-    user ? collection(firestore, `invoices`) : null
-  , [user, firestore]);
+    collection(firestore, `invoices`)
+  , [firestore]);
   const { data: allInvoices, isLoading: allInvoicesLoading } = useCollection<Invoice>(allInvoicesQuery);
 
   const repairsQuery = useMemoFirebase(() => 
-    user ? query(collection(firestore, `users/${user.uid}/repairs`), orderBy('dateReceived', 'desc'), limit(5)) : null
-  , [user, firestore]);
+    query(collection(firestore, `repairs`), orderBy('dateReceived', 'desc'), limit(5))
+  , [firestore]);
   const { data: recentRepairs, isLoading: repairsLoading } = useCollection<Repair>(repairsQuery);
 
   const allRepairsQuery = useMemoFirebase(() => 
-    user ? collection(firestore, `users/${user.uid}/repairs`) : null
-  , [user, firestore]);
+    collection(firestore, `repairs`)
+  , [firestore]);
   const { data: allRepairs, isLoading: allRepairsLoading } = useCollection<Repair>(allRepairsQuery);
 
   const customersQuery = useMemoFirebase(() => 
-    user ? collection(firestore, `users/${user.uid}/customers`) : null
-  , [user, firestore]);
+    collection(firestore, `customers`)
+  , [firestore]);
   const { data: customers, isLoading: customersLoading } = useCollection<Customer>(customersQuery);
 
   const allUsersCollectionRef = useMemoFirebase(() => 
-    user && isAdmin ? collection(firestore, `users`) : null
-  , [user, firestore, isAdmin]);
+    collection(firestore, `users`)
+  , [firestore]);
   const { data: allUsers, isLoading: usersLoading } = useCollection<UserProfile>(allUsersCollectionRef);
   
 
@@ -205,45 +199,23 @@ function DashboardComponent({ userProfile }: { userProfile: UserProfile | null }
 
 
 export default function Page() {
-  const { user, isUserLoading } = useUser();
-  const auth = useAuth();
-  const firestore = getFirestore(auth.app);
-  const router = useRouter();
-
-  const userDocRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
-
-  useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.push('/login');
-    }
-  }, [isUserLoading, user, router]);
 
   const navItems = [
     { value: 'home', label: 'Home', icon: LayoutDashboard, color: 'bg-sky-500' },
     { value: 'invoices', label: 'Invoices', icon: FileText, color: 'bg-emerald-500' },
-    { value: 'chat', label: 'Chat', icon: MessageCircle, color: 'bg-blue-500' },
     { value: 'repairs', label: 'Repairs', icon: Wrench, color: 'bg-orange-500' },
     { value: 'customers', label: 'Customers', icon: Users, color: 'bg-indigo-500' },
     { value: 'products', label: 'Products', icon: Package, color: 'bg-purple-500' },
     { value: 'reports', label: 'Reports', icon: BarChart3, color: 'bg-red-500' },
-    { value: 'users', label: 'Users', icon: UserCog, color: 'bg-slate-500', adminOnly: true },
     { value: 'settings', label: 'Settings', icon: Settings, color: 'bg-gray-500' },
   ];
   
-  if (isUserLoading || (user && !userProfile)) {
-    return <Loader />;
-  }
-
-  const isAdmin = userProfile?.role === 'admin';
-  const filteredNavItems = navItems.filter(item => !item.adminOnly || isAdmin);
-
   return (
     <Tabs defaultValue="home" className="flex flex-col gap-6">
       <div className="flex items-center justify-center">
         <TooltipProvider>
           <TabsList className="h-auto p-2 gap-2 flex-wrap bg-transparent border-none rounded-full">
-            {filteredNavItems.map((item) => (
+            {navItems.map((item) => (
               <Tooltip key={item.value}>
                 <TooltipTrigger asChild>
                   <TabsTrigger value={item.value} className={cn("h-28 w-28 flex-col gap-2 rounded-full text-white data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-2", item.color)}>
@@ -260,13 +232,10 @@ export default function Page() {
         </TooltipProvider>
       </div>
       <TabsContent value="home">
-        <DashboardComponent userProfile={userProfile} />
+        <DashboardComponent />
       </TabsContent>
       <TabsContent value="invoices">
         <InvoicesPage />
-      </TabsContent>
-      <TabsContent value="chat">
-        <ChatPage />
       </TabsContent>
       <TabsContent value="repairs">
         <RepairsPage />
@@ -280,9 +249,6 @@ export default function Page() {
       <TabsContent value="reports">
         <ReportsPage />
       </TabsContent>
-      {isAdmin && <TabsContent value="users">
-        <UsersPage />
-      </TabsContent>}
       <TabsContent value="settings">
         <SettingsPage />
       </TabsContent>

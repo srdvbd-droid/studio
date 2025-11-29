@@ -9,7 +9,7 @@ import { Printer, Phone } from 'lucide-react';
 import { useRef, forwardRef, useImperativeHandle } from 'react';
 
 type InvoicePreviewProps = {
-  invoice: Invoice;
+  invoice: Omit<Invoice, "ownerId">;
   onClose: () => void;
   showActions?: boolean;
 };

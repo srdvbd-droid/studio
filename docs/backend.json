@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "UserProfile": {
@@ -170,10 +171,6 @@
           "type": "string",
           "description": "Unique identifier for the invoice."
         },
-        "ownerId": {
-          "type": "string",
-          "description": "The UID of the user who created this invoice."
-        },
         "invoiceNumber": {
             "type": "string",
             "description": "The sequential invoice number."
@@ -233,7 +230,6 @@
       },
       "required": [
         "id",
-        "ownerId",
         "invoiceNumber",
         "customerId",
         "customerName",
@@ -296,104 +292,22 @@
         "discount": { "type": "number" }
       },
       "required": ["id", "name", "stock", "purchasePrice", "salePrice"]
-    },
-    "Chat": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Chat",
-      "description": "Represents a conversation between two or more users.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the chat, typically a composite of user IDs."
-        },
-        "participants": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Array of user UIDs who are part of the conversation."
-        },
-        "lastMessage": {
-          "type": "string",
-          "description": "The text of the last message sent in the chat."
-        },
-        "lastMessageTimestamp": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Timestamp of the last message."
-        },
-        "lastMessageSenderId": {
-          "type": "string",
-          "description": "UID of the user who sent the last message."
-        },
-        "participantProfiles": {
-            "type": "object",
-            "description": "Denormalized user profile info for display.",
-            "additionalProperties": {
-                "type": "object",
-                "properties": {
-                    "displayName": { "type": "string" },
-                    "email": { "type": "string" }
-                }
-            }
-        }
-      },
-      "required": ["id", "participants", "lastMessageTimestamp"]
-    },
-    "Message": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Message",
-      "description": "Represents a single message within a chat.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "text": { "type": "string", "description": "The content of the message." },
-        "senderId": { "type": "string", "description": "The UID of the user who sent the message." },
-        "timestamp": {
-          "type": "string",
-          "format": "date-time",
-          "description": "The server timestamp when the message was sent."
-        }
-      },
-      "required": ["id", "text", "senderId", "timestamp"]
     }
   },
   "auth": {
-    "providers": [
-      "google",
-      "password"
-    ]
+    "providers": []
   },
   "firestore": {
     "structure": [
       {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "UserProfile",
-          "schema": {
-            "$ref": "#/backend/entities/UserProfile"
-          },
-          "description": "Stores public profile information for a user.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique ID of the user."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/users/{userId}/customers/{customerId}",
+        "path": "/customers/{customerId}",
         "definition": {
           "entityName": "Customer",
           "schema": {
             "$ref": "#/backend/entities/Customer"
           },
-          "description": "Stores customer information specific to a user. Path-based ownership for security.",
+          "description": "Stores all customer information in a public collection.",
           "params": [
-            {
-              "name": "userId",
-              "description": "The ID of the user who owns the customer data."
-            },
             {
               "name": "customerId",
               "description": "The unique ID of the customer."
@@ -402,18 +316,14 @@
         }
       },
       {
-        "path": "/users/{userId}/repairs/{repairId}",
+        "path": "/repairs/{repairId}",
         "definition": {
           "entityName": "Repair",
           "schema": {
             "$ref": "#/backend/entities/Repair"
           },
-          "description": "Stores repair records specific to a user. Path-based ownership for security. Includes customerId to establish relationship to customer data.",
+          "description": "Stores all repair records in a public collection.",
           "params": [
-            {
-              "name": "userId",
-              "description": "The ID of the user who owns the repair record."
-            },
             {
               "name": "repairId",
               "description": "The unique ID of the repair record."
@@ -428,7 +338,7 @@
           "schema": {
             "$ref": "#/backend/entities/Invoice"
           },
-          "description": "Public collection storing all invoices. Accessible by all authenticated users for reading, but write access is restricted.",
+          "description": "Public collection storing all invoices.",
           "params": [
             {
               "name": "invoiceId",
@@ -438,18 +348,14 @@
         }
       },
       {
-        "path": "/users/{userId}/products/{productId}",
+        "path": "/products/{productId}",
         "definition": {
           "entityName": "Product",
           "schema": {
             "$ref": "#/backend/entities/Product"
           },
-          "description": "Stores product inventory specific to a user.",
+          "description": "Stores all product inventory in a public collection.",
           "params": [
-            {
-              "name": "userId",
-              "description": "The ID of the user who owns the product data."
-            },
             {
               "name": "productId",
               "description": "The unique ID of the product."
@@ -464,7 +370,7 @@
           "schema": {
             "$ref": "#/backend/entities/Transaction"
           },
-          "description": "Stores daily transaction records. No user-specific ownership.  Admin only access is assumed for this collection.",
+          "description": "Stores all daily transaction records in a public collection.",
           "params": [
             {
               "name": "transactionId",
@@ -472,47 +378,8 @@
             }
           ]
         }
-      },
-      {
-        "path": "/roles_admin/{userId}",
-        "definition": {
-          "entityName": "role",
-          "schema": {
-            "$ref": "#/backend/entities/Transaction"
-          },
-          "description": "Document existence indicates admin role. Used for authorization.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique ID of the user who is an admin."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/conversations/{conversationId}",
-        "definition": {
-            "entityName": "Chat",
-            "schema": { "$ref": "#/backend/entities/Chat" },
-            "description": "Represents a chat conversation between users.",
-            "params": [
-                {"name": "conversationId", "description": "The unique ID of the conversation."}
-            ]
-        }
-      },
-      {
-          "path": "/conversations/{conversationId}/messages/{messageId}",
-          "definition": {
-              "entityName": "Message",
-              "schema": { "$ref": "#/backend/entities/Message" },
-              "description": "Stores individual messages within a conversation.",
-              "params": [
-                  {"name": "conversationId", "description": "The ID of the parent conversation."},
-                  {"name": "messageId", "description": "The unique ID of the message."}
-              ]
-          }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to support the core features of the Maa Telecom application, including invoice generation, daily accounting, monthly reporting, customer data storage, and repair information management. It follows the principles of Authorization Independence, Structural Segregation, and Access Modeling to ensure security, scalability, and debuggability.\n\n**Authorization Independence:**  Ownership is maintained via hierarchical paths (e.g., `/users/{userId}/customers/{customerId}`). For collaborative data (like public invoices), a top-level collection is used with an 'ownerId' field inside the document. For global roles, membership maps or dedicated collections are used.\n\n**Structural Segregation:**  Data with different access requirements are stored in separate collections. For instance, private customer data and repair records are stored in collections specific to a user. Public invoices are in their own top-level collection. User profile data is stored in a top-level `/users` collection for easy access.\n\n**Access Modeling:** Path-based ownership is used for private user data. The public `/invoices` collection allows all users to read, but write operations are secured by rules checking the 'ownerId' field.\n\n**QAPs (Rules are not Filters):** The segregation of data into appropriate collections (user-specific vs. public) enables secure list operations. Listing all customers for a given user is restricted to that user's private collection, while listing all invoices is allowed from the public collection."
+    "reasoning": "The Firestore data structure has been flattened to remove user-based ownership, as authentication has been removed from the application. All data collections (customers, repairs, invoices, products, transactions) are now top-level public collections. This simplifies data access, as there is no longer a need to query based on a user's UID. The security rules have been updated to allow public read/write access to all data, reflecting the new open nature of the application."
   }
 }
