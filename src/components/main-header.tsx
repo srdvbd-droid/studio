@@ -10,10 +10,6 @@ export function MainHeader() {
 
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background px-4 sm:px-6">
-      <Button variant="ghost" size="icon" onClick={() => router.back()}>
-        <ArrowLeft className="h-6 w-6" />
-        <span className="sr-only">Back</span>
-      </Button>
       <Link href="/" className="flex items-center gap-2 font-bold text-lg text-foreground hover:text-accent-foreground transition-colors">
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -27,6 +23,10 @@ export function MainHeader() {
         <span className="hidden sm:inline">Maa Telecom</span>
       </Link>
       <div className="flex-1" />
+      <Button variant="ghost" onClick={() => router.back()}>
+        <ArrowLeft className="mr-2 h-4 w-4" />
+        Back
+      </Button>
     </header>
   );
 }
