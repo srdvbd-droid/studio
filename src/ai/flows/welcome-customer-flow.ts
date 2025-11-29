@@ -7,12 +7,12 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
-export const WelcomeMessageInputSchema = z.object({
+const WelcomeMessageInputSchema = z.object({
   name: z.string().describe('The name of the new customer.'),
 });
 export type WelcomeMessageInput = z.infer<typeof WelcomeMessageInputSchema>;
 
-export const WelcomeMessageOutputSchema = z.object({
+const WelcomeMessageOutputSchema = z.object({
   message: z.string().describe('A creative and welcoming message for the customer.'),
 });
 export type WelcomeMessageOutput = z.infer<typeof WelcomeMessageOutputSchema>;
