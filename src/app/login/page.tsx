@@ -4,7 +4,18 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { 
+  signInWithEmailAndPassword, 
+  createUserWithEmailAndPassword, 
+  updateProfile,
+  RecaptchaVerifier,
+  PhoneAuthProvider,
+  PhoneMultiFactorGenerator,
+  getMultiFactorResolver,
+  MultiFactorResolver,
+  MultiFactorError,
+  AuthError
+} from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -27,6 +38,10 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [mfaResolver, setMfaResolver] = useState<MultiFactorResolver | null>(null);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [verificationId, setVerificationId] = useState('');
+
   const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -36,12 +51,12 @@ export default function LoginPage() {
     e.preventDefault();
     setIsLoading(true);
 
-    if (email === '01774777100' && password === '01774777100S') {
-      try {
-        const userCredential = await signInWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      
+      // Special handling for legacy admin login
+      if (email === '01774777100' && password === '01774777100S') {
         const user = userCredential.user;
-
-        // Ensure admin profile exists
         const userDocRef = doc(firestore, 'users', user.uid);
         await setDoc(userDocRef, {
             id: user.uid,
@@ -49,61 +64,140 @@ export default function LoginPage() {
             email: ADMIN_EMAIL,
             role: 'admin'
         }, { merge: true });
+      }
 
-        router.push('/');
-      } catch (error: any) {
-        if (error.code === 'auth/user-not-found') {
-          try {
-            const userCredential = await createUserWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
-            const user = userCredential.user;
-            await updateProfile(user, { displayName: 'Maa Telecom Admin' });
-            
-            const userDocRef = doc(firestore, 'users', user.uid);
-            await setDoc(userDocRef, {
-                id: user.uid,
-                displayName: 'Maa Telecom Admin',
-                email: ADMIN_EMAIL,
-                role: 'admin'
-            });
+      router.push('/');
 
-            router.push('/');
-          } catch (creationError: any) {
-            toast({
-              variant: 'destructive',
-              title: 'Admin Creation Error',
-              description: creationError.message,
-            });
-          }
-        } else {
+    } catch (error) {
+      const authError = error as AuthError;
+      if (authError.code === 'auth/multi-factor-required') {
+        const resolver = getMultiFactorResolver(auth, authError);
+        setMfaResolver(resolver);
+        
+        const phoneInfo = resolver.hints.find(
+          (info) => info.factorId === PhoneMultiFactorGenerator.FACTOR_ID
+        );
+        
+        if (!phoneInfo) {
+          toast({ variant: 'destructive', title: 'MFA Error', description: 'No phone number found for MFA.' });
+          setIsLoading(false);
+          return;
+        }
+
+        try {
+          const phoneAuthProvider = new PhoneAuthProvider(auth);
+          // @ts-ignore
+          window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+          });
+
+          const newVerificationId = await phoneAuthProvider.verifyPhoneNumber({
+            multiFactorHint: phoneInfo,
+            session: resolver.session,
+          }, window.recaptchaVerifier);
+
+          setVerificationId(newVerificationId);
+          toast({ title: 'Verification Code Sent', description: 'Please check your phone for a verification code.' });
+
+        } catch (sendError) {
+          toast({ variant: 'destructive', title: 'MFA Error', description: `Could not send verification code.` });
+          console.error(sendError);
+        }
+      } else if (authError.code === 'auth/user-not-found' && email === '01774777100' && password === '01774777100S') {
+        // Create admin user if it doesn't exist
+        try {
+          const userCredential = await createUserWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
+          const user = userCredential.user;
+          await updateProfile(user, { displayName: 'Maa Telecom Admin' });
+          
+          const userDocRef = doc(firestore, 'users', user.uid);
+          await setDoc(userDocRef, {
+              id: user.uid,
+              displayName: 'Maa Telecom Admin',
+              email: ADMIN_EMAIL,
+              role: 'admin'
+          });
+
+          router.push('/');
+        } catch (creationError: any) {
           toast({
             variant: 'destructive',
-            title: 'Login Error',
-            description: error.message,
+            title: 'Admin Creation Error',
+            description: creationError.message,
           });
         }
-      } finally {
-        setIsLoading(false);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Login Failed',
+          description: authError.message,
+        });
       }
-      return;
-    }
-
-
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
-      router.push('/');
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Login Failed',
-        description: error.message,
-      });
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleMfaSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaResolver) return;
+
+    setIsLoading(true);
+    try {
+      const cred = PhoneAuthProvider.credential(verificationId, verificationCode);
+      const multiFactorAssertion = PhoneMultiFactorGenerator.assertion(cred);
+      await mfaResolver.resolveSignIn(multiFactorAssertion);
+      router.push('/');
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'MFA Verification Failed',
+        description: 'The verification code is incorrect.',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  if (mfaResolver) {
+    return (
+      <div className="flex items-center justify-center min-h-[calc(100vh-8rem)]">
+        <Card className="w-full max-w-sm">
+          <form onSubmit={handleMfaSignIn}>
+            <CardHeader>
+              <CardTitle className="text-2xl">Verify Your Identity</CardTitle>
+              <CardDescription>
+                A verification code has been sent to your phone.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="verificationCode">Verification Code</Label>
+                <Input
+                  id="verificationCode"
+                  type="text"
+                  placeholder="Enter 6-digit code"
+                  required
+                  value={verificationCode}
+                  onChange={(e) => setVerificationCode(e.target.value)}
+                />
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading ? 'Verifying...' : 'Verify & Sign In'}
+              </Button>
+            </CardFooter>
+          </form>
+        </Card>
+      </div>
+    );
+  }
+
+
   return (
     <div className="flex items-center justify-center min-h-[calc(100vh-8rem)]">
+       <div id="recaptcha-container"></div>
       <Card className="w-full max-w-sm">
         <form onSubmit={handleLogin}>
           <CardHeader>

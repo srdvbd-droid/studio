@@ -25,9 +25,17 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile } from '@/lib/types';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { updateUserProfile } from '@/lib/user-actions';
 import { Loader } from '@/components/loader';
+import { Separator } from '@/components/ui/separator';
+import { 
+  RecaptchaVerifier, 
+  PhoneAuthProvider, 
+  PhoneMultiFactorGenerator,
+  multiFactor,
+  updatePhoneNumber,
+} from 'firebase/auth';
 
 const profileSchema = z.object({
   displayName: z.string().optional(),
@@ -47,11 +55,15 @@ export default function ProfilePage() {
   const userDocRef = useMemoFirebase(() => user ? doc(firestore, "users", user.uid) : null, [user, firestore]);
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
 
+  const [verificationId, setVerificationId] = useState<string | null>(null);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [isEnrollingMfa, setIsEnrollingMfa] = useState(false);
+
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
       displayName: '',
-      email: user?.email || '',
+      email: '',
       phoneNumber: '',
       address: '',
     },
@@ -61,12 +73,17 @@ export default function ProfilePage() {
     if (userProfile) {
       form.reset({
         displayName: userProfile.displayName || '',
-        email: userProfile.email,
-        phoneNumber: userProfile.phoneNumber || '',
+        email: userProfile.email || '',
+        phoneNumber: userProfile.phoneNumber || user?.phoneNumber || '',
         address: userProfile.address || '',
       });
+    } else if (user) {
+        form.reset({
+            email: user.email || '',
+            phoneNumber: user.phoneNumber || '',
+        })
     }
-  }, [userProfile, form]);
+  }, [userProfile, user, form]);
 
   const onSubmit = async (values: ProfileFormValues) => {
     if (!user) return;
@@ -85,12 +102,80 @@ export default function ProfilePage() {
     }
   };
   
+  const handleSendVerificationCode = async () => {
+    if (!user || !userProfile?.phoneNumber) {
+        toast({ variant: 'destructive', title: 'Phone number required', description: 'Please save a phone number first.'});
+        return;
+    };
+
+    setIsEnrollingMfa(true);
+    try {
+        // @ts-ignore
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': (response: any) => {
+              // reCAPTCHA solved, allow signInWithPhoneNumber.
+            }
+        });
+
+        const phoneProvider = new PhoneAuthProvider(auth);
+        const verId = await phoneProvider.verifyPhoneNumber(
+            {
+                phoneNumber: userProfile.phoneNumber,
+                session: await user.getIdTokenResult(true),
+            },
+            window.recaptchaVerifier
+        );
+        setVerificationId(verId);
+        toast({ title: 'Verification Code Sent', description: 'A code has been sent to your phone.'});
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'MFA Setup Error', description: error.message });
+        setIsEnrollingMfa(false);
+    }
+  };
+
+  const handleVerifyCodeAndEnroll = async () => {
+    if (!user || !verificationId) return;
+    try {
+        const cred = PhoneAuthProvider.credential(verificationId, verificationCode);
+        const multiFactorAssertion = PhoneMultiFactorGenerator.assertion(cred);
+        await multiFactor(user).enroll(multiFactorAssertion, userProfile?.displayName || user.email || undefined);
+        
+        await updatePhoneNumber(user, userProfile!.phoneNumber!);
+
+        toast({ title: 'MFA Enabled', description: 'Multi-factor authentication has been enabled.' });
+        setVerificationId(null);
+        setVerificationCode('');
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Verification Failed', description: error.message });
+    } finally {
+        setIsEnrollingMfa(false);
+    }
+  };
+
+  const handleDisenroll = async () => {
+    if (!user) return;
+    const mfaUser = multiFactor(user);
+    const mfaInfo = mfaUser.enrolledFactors[0];
+    if (mfaInfo) {
+      try {
+        await mfaUser.unenroll(mfaInfo);
+        toast({ title: 'MFA Disabled', description: 'Multi-factor authentication has been disabled.' });
+      } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Could not disable MFA', description: error.message });
+      }
+    }
+  };
+
   if (isUserLoading || isProfileLoading) {
     return <Loader />;
   }
 
+  const isMfaEnabled = user && multiFactor(user).enrolledFactors.length > 0;
+
   return (
     <div className="flex flex-col gap-6">
+      <div id="recaptcha-container"></div>
       <PageHeader title="My Profile" />
       <Card>
         <CardHeader>
@@ -136,7 +221,7 @@ export default function ProfilePage() {
                     <FormItem>
                       <FormLabel>Phone Number</FormLabel>
                       <FormControl>
-                        <Input placeholder="Your Phone Number" {...field} />
+                        <Input placeholder="Your Phone Number (e.g. +8801...)" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -164,6 +249,54 @@ export default function ProfilePage() {
             </form>
           </Form>
         </CardContent>
+      </Card>
+      
+      <Separator />
+
+      <Card>
+          <CardHeader>
+              <CardTitle>Multi-Factor Authentication (MFA)</CardTitle>
+              <CardDescription>
+                  Add an extra layer of security to your account.
+              </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+              {isMfaEnabled ? (
+                  <div className='flex items-center justify-between'>
+                      <p className='text-green-600 font-medium'>MFA is enabled on your account.</p>
+                      <Button variant="destructive" onClick={handleDisenroll}>Disable MFA</Button>
+                  </div>
+              ) : (
+                <>
+                  {!verificationId ? (
+                      <div className="flex flex-col sm:flex-row items-center gap-4">
+                          <p className="text-muted-foreground flex-1">
+                              MFA is currently disabled. Enable it to secure your account with your phone number.
+                          </p>
+                          <Button onClick={handleSendVerificationCode} disabled={isEnrollingMfa || !form.getValues('phoneNumber')}>
+                              {isEnrollingMfa ? 'Sending Code...' : 'Enable MFA'}
+                          </Button>
+                      </div>
+                  ) : (
+                      <div className="flex flex-col sm:flex-row items-end gap-4">
+                          <div className='flex-1 w-full'>
+                            <Label htmlFor="verificationCode">Verification Code</Label>
+                            <Input
+                                id="verificationCode"
+                                type="text"
+                                placeholder="Enter 6-digit code"
+                                value={verificationCode}
+                                onChange={(e) => setVerificationCode(e.target.value)}
+                            />
+                          </div>
+                          <Button onClick={handleVerifyCodeAndEnroll} disabled={!verificationCode}>
+                              Verify and Enroll
+                          </Button>
+                      </div>
+                  )}
+                </>
+              )}
+          </CardContent>
       </Card>
     </div>
   );
