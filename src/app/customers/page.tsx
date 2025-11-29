@@ -35,6 +35,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { CreateCustomerForm } from '@/components/create-customer-form';
+import { generateWelcomeMessage } from '@/ai/flows/welcome-customer-flow';
+import { textToSpeech } from '@/ai/flows/text-to-speech-flow';
+import { Howl } from 'howler';
 
 
 export default function CustomersPage() {
@@ -64,6 +67,37 @@ export default function CustomersPage() {
     setIsFormOpen(false);
   };
 
+  const playWelcomeAudio = async (customerName: string) => {
+    try {
+      toast({
+        title: 'Generating welcome message...',
+        description: 'Please wait a moment.',
+      });
+
+      const { message } = await generateWelcomeMessage({ name: customerName });
+      const { audio } = await textToSpeech({ text: message });
+
+      const sound = new Howl({
+        src: [audio],
+        format: ['wav'],
+      });
+
+      sound.play();
+
+      toast({
+        title: 'Welcome Message Playing',
+        description: message,
+      });
+    } catch (error) {
+      console.error('Failed to play welcome audio:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Audio Error',
+        description: 'Could not generate or play the welcome message.',
+      });
+    }
+  };
+
   const handleFormSubmit = async (customerData: Omit<Customer, 'id' | 'totalRepairs' | 'totalSpent' | 'avatarUrl'>) => {
     if (!customersCollectionRef) return;
     if (editingCustomer) {
@@ -88,6 +122,8 @@ export default function CustomersPage() {
         title: 'Customer Added',
         description: 'The new customer has been added successfully.',
       });
+      // Play welcome audio
+      playWelcomeAudio(`${newCustomer.firstName} ${newCustomer.lastName}`);
     }
     handleCloseDialog();
   };
