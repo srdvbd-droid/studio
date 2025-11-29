@@ -224,7 +224,7 @@ export default function CustomersPage() {
           <CardFooter className="justify-end">
             <Button onClick={downloadCSV}>
               <Download className="mr-2 h-4 w-4" />
-              Download as XLS
+              Download as CSV
             </Button>
           </CardFooter>
         )}
