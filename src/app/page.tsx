@@ -216,28 +216,6 @@ export default function Page() {
             </div>
             </TooltipProvider>
         </div>
-
-        <section id="home" className="scroll-mt-20">
-            <DashboardComponent />
-        </section>
-        <section id="invoices" className="scroll-mt-20">
-            <InvoicesPage />
-        </section>
-        <section id="repairs" className="scroll-mt-20">
-            <RepairsPage />
-        </section>
-        <section id="customers" className="scroll-mt-20">
-            <CustomersPage />
-        </section>
-        <section id="products" className="scroll-mt-20">
-            <ProductsPage />
-        </section>
-        <section id="reports" className="scroll-mt-20">
-            <ReportsPage />
-        </section>
-        <section id="settings" className="scroll-mt-20">
-            <SettingsPage />
-        </section>
     </div>
   );
 }
