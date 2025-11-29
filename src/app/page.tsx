@@ -8,7 +8,7 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
-import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Package, Eye, UserCog, MessageCircle } from 'lucide-react';
+import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Package, Eye } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import InvoicesPage from './invoices/page';
 import RepairsPage from './repairs/page';
@@ -16,22 +16,20 @@ import CustomersPage from './customers/page';
 import ReportsPage from './reports/page';
 import ProductsPage from './products/page';
 import SettingsPage from './settings/page';
-import UsersPage from './admin/users/page';
-import ChatPage from './chat/page';
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
+  TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { Invoice, Repair, Customer, UserProfile } from '@/lib/types';
+import type { Invoice, Repair, Customer } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { statusStyles as invoiceStatusStyles } from './invoices/page';
 import { statusStyles as repairStatusStyles } from './repairs/page';
 import { useCollection, useMemoFirebase } from '@/firebase';
 import { Loader } from '@/components/loader';
-import { collection, getFirestore, query, orderBy, limit, doc } from 'firebase/firestore';
+import { collection, getFirestore, query, orderBy, limit } from 'firebase/firestore';
 
 
 function DashboardComponent() {
@@ -62,19 +60,13 @@ function DashboardComponent() {
   , [firestore]);
   const { data: customers, isLoading: customersLoading } = useCollection<Customer>(customersQuery);
 
-  const allUsersCollectionRef = useMemoFirebase(() => 
-    collection(firestore, `users`)
-  , [firestore]);
-  const { data: allUsers, isLoading: usersLoading } = useCollection<UserProfile>(allUsersCollectionRef);
-  
-
   const totalRevenue = allInvoices
     ?.filter(inv => inv.status === 'Paid')
     .reduce((sum, inv) => sum + inv.totalAmount, 0) || 0;
 
   const pendingRepairs = allRepairs?.filter(r => r.repairStatus === 'In Progress' || r.repairStatus === 'Pending').length || 0;
 
-  const isLoading = invoicesLoading || allInvoicesLoading || repairsLoading || allRepairsLoading || customersLoading || usersLoading;
+  const isLoading = invoicesLoading || allInvoicesLoading || repairsLoading || allRepairsLoading || customersLoading;
 
   if (isLoading) {
     return <Loader />;
@@ -82,7 +74,7 @@ function DashboardComponent() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
@@ -111,16 +103,6 @@ function DashboardComponent() {
           <CardContent>
             <div className="text-2xl font-bold">{customers?.length || 0}</div>
             <p className="text-xs text-muted-foreground">Total customers in database</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{allUsers?.length || 0}</div>
-            <p className="text-xs text-muted-foreground">All registered users</p>
           </CardContent>
         </Card>
         <Card>

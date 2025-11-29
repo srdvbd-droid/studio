@@ -70,28 +70,3 @@ export type Product = {
   salePrice: number;
   discount?: number;
 };
-
-export type UserProfile = {
-  id: string;
-  displayName?: string;
-  email: string;
-  phoneNumber?: string;
-  address?: string;
-  role: 'admin' | 'salesman';
-};
-
-export type Chat = {
-  id: string;
-  participants: string[];
-  lastMessage: string;
-  lastMessageTimestamp: any;
-  lastMessageSenderId: string;
-  participantProfiles: { [key: string]: { displayName?: string | null; email?: string | null; } };
-};
-
-export type Message = {
-  id: string;
-  text: string;
-  senderId: string;
-  timestamp: any;
-};
