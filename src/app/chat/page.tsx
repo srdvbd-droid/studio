@@ -49,7 +49,7 @@ export default function ChatPage() {
         </CardHeader>
         <CardContent>
           {isLoading && <Loader />}
-          {!isLoading && sortedChats && (
+          {!isLoading && sortedChats && sortedChats.length > 0 && (
             <div className="space-y-4">
               {sortedChats.map((chat) => {
                 const otherParticipantId = chat.participants.find(p => p !== user?.uid);
@@ -84,7 +84,7 @@ export default function ChatPage() {
               })}
             </div>
           )}
-          {!isLoading && !chats?.length && (
+          {!isLoading && (!chats || chats.length === 0) && (
             <div className="text-center text-muted-foreground py-12">
               You have no conversations. Start one from the Users page.
             </div>
