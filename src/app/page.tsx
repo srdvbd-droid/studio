@@ -9,6 +9,7 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { DollarSign, Users, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Package, Eye } from 'lucide-react';
+import Image from 'next/image';
 import InvoicesPage from './invoices/page';
 import RepairsPage from './repairs/page';
 import CustomersPage from './customers/page';
@@ -73,6 +74,9 @@ function DashboardComponent() {
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex justify-center">
+        <a href="" rel="nofollow"><img alt="banner" src="https://landings-cdn.adsterratech.com/referralBanners/gif/200x200_adsterra_reff.gif" /></a>
+      </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -237,3 +241,5 @@ export default function Page() {
     </div>
   );
 }
+
+    
