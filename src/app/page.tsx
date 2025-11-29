@@ -36,13 +36,11 @@ import { collection, getFirestore, query, orderBy, limit, doc } from 'firebase/f
 import { useEffect } from 'react';
 
 
-function DashboardComponent() {
+function DashboardComponent({ userProfile }: { userProfile: UserProfile | null }) {
   const { user } = useUser();
   const auth = useAuth();
   const firestore = getFirestore(auth.app);
 
-  const userDocRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
-  const { data: userProfile } = useDoc<UserProfile>(userDocRef);
   const isAdmin = userProfile?.role === 'admin';
   
   const invoicesQuery = useMemoFirebase(() => 
@@ -71,8 +69,8 @@ function DashboardComponent() {
   const { data: customers, isLoading: customersLoading } = useCollection<Customer>(customersQuery);
 
   const allUsersCollectionRef = useMemoFirebase(() => 
-    user ? collection(firestore, `users`) : null
-  , [user, firestore]);
+    user && isAdmin ? collection(firestore, `users`) : null
+  , [user, firestore, isAdmin]);
   const { data: allUsers, isLoading: usersLoading } = useCollection<UserProfile>(allUsersCollectionRef);
   
 
@@ -84,7 +82,7 @@ function DashboardComponent() {
 
   const isLoading = invoicesLoading || allInvoicesLoading || repairsLoading || allRepairsLoading || customersLoading || usersLoading;
 
-  if (isLoading && !userProfile) {
+  if (isLoading) {
     return <Loader />;
   }
 
@@ -262,7 +260,7 @@ export default function Page() {
         </TooltipProvider>
       </div>
       <TabsContent value="home">
-        <DashboardComponent />
+        <DashboardComponent userProfile={userProfile} />
       </TabsContent>
       <TabsContent value="invoices">
         <InvoicesPage />
@@ -291,5 +289,3 @@ export default function Page() {
     </Tabs>
   );
 }
-
-    
