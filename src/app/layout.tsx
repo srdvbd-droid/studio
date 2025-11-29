@@ -24,15 +24,20 @@ export default function RootLayout({
   const [isUnlocked, setIsUnlocked] = useState(false);
 
   useEffect(() => {
-    // Check session storage to see if the app was already unlocked
-    const unlocked = sessionStorage.getItem('app-unlocked') === 'true';
-    if (unlocked) {
-      setIsUnlocked(true);
+    const unlockTimestamp = localStorage.getItem('unlock-timestamp');
+    if (unlockTimestamp) {
+      const lastUnlockTime = parseInt(unlockTimestamp, 10);
+      const oneHour = 60 * 60 * 1000;
+      if (Date.now() - lastUnlockTime < oneHour) {
+        setIsUnlocked(true);
+      } else {
+        localStorage.removeItem('unlock-timestamp');
+      }
     }
   }, []);
 
   const handleUnlock = () => {
-    sessionStorage.setItem('app-unlocked', 'true');
+    localStorage.setItem('unlock-timestamp', Date.now().toString());
     setIsUnlocked(true);
   };
 
