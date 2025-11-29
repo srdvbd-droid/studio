@@ -14,6 +14,8 @@ import {
   getMultiFactorResolver,
   MultiFactorResolver,
   AuthError,
+  GoogleAuthProvider,
+  signInWithPopup,
 } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +23,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { doc, getFirestore, setDoc } from 'firebase/firestore';
 import { CardContent, CardFooter } from '../ui/card';
+import { Separator } from '../ui/separator';
 
 const ADMIN_EMAIL = 'admin@maatelecom.com';
 const ADMIN_PASSWORD = 'Admin12345!';
@@ -37,6 +40,34 @@ export function LoginForm() {
   const router = useRouter();
   const { toast } = useToast();
   const firestore = getFirestore(auth.app);
+
+  const handleGoogleSignIn = async () => {
+    setIsLoading(true);
+    const provider = new GoogleAuthProvider();
+    try {
+        const result = await signInWithPopup(auth, provider);
+        const user = result.user;
+
+        // Create or update user profile in Firestore
+        const userDocRef = doc(firestore, 'users', user.uid);
+        await setDoc(userDocRef, {
+            id: user.uid,
+            displayName: user.displayName,
+            email: user.email,
+            role: 'salesman'
+        }, { merge: true });
+        
+        router.push('/');
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Google Sign-In Failed',
+            description: error.message,
+        });
+    } finally {
+        setIsLoading(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -231,9 +262,17 @@ export function LoginForm() {
           />
         </div>
       </CardContent>
-      <CardFooter>
+      <CardFooter className="flex-col gap-4">
         <Button type="submit" className="w-full" disabled={isLoading}>
           {isLoading ? 'Signing In...' : 'Sign In'}
+        </Button>
+        <div className="relative w-full">
+            <Separator />
+            <span className="absolute left-1/2 -translate-x-1/2 -top-3 bg-card px-2 text-sm text-muted-foreground">OR</span>
+        </div>
+        <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} type="button" disabled={isLoading}>
+            <svg className="mr-2 h-4 w-4" aria-hidden="true" focusable="false" data-prefix="fab" data-icon="google" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 512"><path fill="currentColor" d="M488 261.8C488 403.3 381.5 512 244 512 111.8 512 0 400.2 0 264.1S111.8 16 244 16c68.2 0 129 28.5 171.9 74.5L346.1 171.2c-29.7-28.2-69.2-45.9-112.1-45.9-89.4 0-161.4 72.1-161.4 161.4s72 161.4 161.4 161.4c97.1 0 144.1-65.7 149.2-99.7H244V261.8h244z"></path></svg>
+            Sign in with Google
         </Button>
       </CardFooter>
     </form>

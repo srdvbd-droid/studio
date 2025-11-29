@@ -361,7 +361,8 @@
     "providers": [
       "password",
       "anonymous",
-      "phone"
+      "phone",
+      "google"
     ]
   },
   "firestore": {
