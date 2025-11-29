@@ -19,7 +19,6 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
   const handlePrint = () => {
     const printContent = printRef.current;
     if (printContent) {
-      // Create a style element
       const style = document.createElement('style');
       style.innerHTML = `
         @import url('https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap');
@@ -66,12 +65,13 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
       contentToPrint.querySelector('.total')?.classList.add('print-total');
       contentToPrint.querySelector('h2')?.classList.add('print-title');
       contentToPrint.querySelector('h3')?.classList.add('print-subtitle');
+      
+      printContainer.appendChild(contentToPrint);
 
       const footer = document.createElement('div');
       footer.className = 'print-footer';
       footer.innerText = 'Developed by Abu Bakkar Siddique | Mobile: 01774777100';
 
-      printContainer.appendChild(contentToPrint);
       printContainer.appendChild(footer);
       document.body.appendChild(printContainer);
       
@@ -109,19 +109,19 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
 
       <div>
         <div ref={printRef} className="p-6 rounded-lg border bg-card text-card-foreground">
-          <div className="header">
+          <div className="header flex justify-between items-start mb-6 pb-4 border-b">
             <div>
               <h2 className="text-2xl font-bold text-primary">Maa Telecom</h2>
               <p className="text-muted-foreground">Shop no 12, lift 5th, runner Plaza, Bogura</p>
             </div>
-            <div>
+            <div className="text-right">
               <h3 className="text-xl font-semibold">Invoice #{invoice.invoiceNumber}</h3>
               <p>Date: {invoice.invoiceDate}</p>
               <p>Delivery Date: {invoice.deliveryDate}</p>
             </div>
           </div>
 
-          <div className="bill-to">
+          <div className="bill-to my-6">
             <h4 className="font-semibold mb-2">Bill To:</h4>
             <p className="font-bold">{invoice.customerName}</p>
             <p>{invoice.customerAddress}</p>
@@ -133,11 +133,11 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
           
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b">
-                <th className="text-left p-2">Item Description</th>
-                <th className="text-center p-2">Quantity</th>
-                <th className="text-right p-2">Price</th>
-                <th className="text-right p-2">Total</th>
+              <tr className="border-b bg-muted/50">
+                <th className="text-left p-2 font-medium">Item Description</th>
+                <th className="text-center p-2 font-medium">Quantity</th>
+                <th className="text-right p-2 font-medium">Price</th>
+                <th className="text-right p-2 font-medium">Total</th>
               </tr>
             </thead>
             <tbody>
@@ -152,7 +152,7 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
             </tbody>
           </table>
 
-          <div className="total">
+          <div className="total mt-4 text-right font-bold text-lg p-3 bg-muted/50 rounded-md">
             Grand Total: ৳{invoice.totalAmount.toFixed(2)}
           </div>
         </div>
@@ -175,5 +175,3 @@ export const InvoicePreview = forwardRef(({ invoice, onClose, showActions = true
 });
 
 InvoicePreview.displayName = "InvoicePreview";
-
-    
