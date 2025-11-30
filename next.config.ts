@@ -31,12 +31,6 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/**',
       },
-      {
-        protocol: 'https',
-        hostname: 'landings-cdn.adsterratech.com',
-        port: '',
-        pathname: '/**',
-      }
     ],
   },
 };

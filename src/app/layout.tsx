@@ -69,9 +69,6 @@ export default function RootLayout({
                   <MainHeader />
                   <main className="flex-1 p-4 sm:p-6">{children}</main>
                   <footer className="text-center p-4 space-y-4">
-                    <div className="flex justify-center">
-                        <a href="" rel="nofollow"><img alt="banner" src="https://landings-cdn.adsterratech.com/referralBanners/gif/468x120_adsterra_reff.gif" /></a>
-                    </div>
                     <div className="text-xs text-muted-foreground">
                         Developed by Abu Bakkar Siddique | Mobile: 01774777100
                     </div>
